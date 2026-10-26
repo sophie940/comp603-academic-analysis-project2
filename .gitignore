@@ -1,0 +1,12 @@
+# Maven build output
+target/
+
+# IDE and local metadata
+.idea/
+.vscode/
+.codeartsdoer/
+.merkle-snapshot.json
+
+# Generated reports and local exports
+*.log
+*.tmp
