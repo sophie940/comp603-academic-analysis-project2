@@ -1,11 +1,18 @@
 # Maven build output
 target/
+build/
 
 # IDE and local metadata
 .idea/
 .vscode/
 .codeartsdoer/
 .merkle-snapshot.json
+nbproject/
+nbactions.xml
+nb-configuration.xml
+
+# Derby Embedded runtime database
+AcademicDB/
 
 # Generated reports and local exports
 *.log
