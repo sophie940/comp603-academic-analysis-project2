@@ -11,6 +11,8 @@ This log records actual GenAI use during Project 2. New entries should be added 
 | 5 | DAO implementation & testing | Antigravity (Gemini) | Implement `ConnectionProvider`, `AcademicRecordDao`, `ProgrammeDao`, and JUnit 4 DAO tests against Derby Embedded. | Generated `ConnectionProvider`, `PersistedRecord`, `AcademicRecordDao`, `ProgrammeDao`, and `AcademicRecordDaoTest` using `PreparedStatement`, `try-with-resources`, and transaction rollback on batch replace. | Reviewed SQL syntax for Derby 10.14.2.0 (`GENERATED ALWAYS AS IDENTITY`, `BOOLEAN`, `UPPER(...) LIKE ?`), isolated tests to `target/test-db-dao`, and verified 43/43 JUnit 4 tests pass via `mvn clean test`. | `src/main/java/edu/academic/analysis/dao/`, `AcademicRecordDaoTest` |
 | 6 | Database implementation | OpenAI Codex | Implement the agreed four tables, settings persistence and saved-plan history. | Implemented startup initialization and both DAOs. Verified setting updates, snapshot retrieval after restarting Java, and persistent deletion using an isolated local Derby database. | Xinyan confirmed the four tables and removed the unused semester note. | DBManager.java, SettingsDao.java, PlanHistoryDao.java |
 
+**Database implementation evidence (entry 6).** After reviewing the four tables, Xinyan confirmed “我们已经确认这四张表的字段了，把semester_note删掉后” and requested the DBManager implementation with “OK你来写吧”. Commit `66ba84f` contains the resulting schema and DAOs. On 2026-11-30, running `mvn clean test` on that commit produced `Tests run: 43, Failures: 0, Errors: 0, Skipped: 0` and `BUILD SUCCESS`. The restart checks above were separate from the 43 Maven tests.
+
 ## Human-designed decisions recorded so far
 
 - The Project 1 topic remains the starting point for Project 2.
