@@ -1,24 +1,28 @@
 package edu.academic.analysis;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
-class FileIntegrationTest {
+public class FileIntegrationTest {
+
+    @Rule
+    public TemporaryFolder temporaryFolder = new TemporaryFolder();
 
     @Test
-    void importsProvidedCsvSample() throws IOException {
+    public void importsProvidedCsvSample() throws IOException {
         List<AcademicRecord> records = new AcademicRecordCsvImporter()
                 .importFile(Path.of("samples", "academic-records.csv"));
 
@@ -27,7 +31,7 @@ class FileIntegrationTest {
     }
 
     @Test
-    void importsProvidedXlsxProgrammeSample() throws IOException {
+    public void importsProvidedXlsxProgrammeSample() throws IOException {
         StudyProgramme programme = new ProgrammeXlsxImporter()
                 .importFile(Path.of("samples", "study-programme.xlsx"));
 
@@ -39,8 +43,8 @@ class FileIntegrationTest {
     }
 
     @Test
-    void savedOriginalAttemptsCanBeImportedAgain(@TempDir Path temporaryDirectory)
-            throws IOException {
+    public void savedOriginalAttemptsCanBeImportedAgain() throws IOException {
+        Path temporaryDirectory = temporaryFolder.getRoot().toPath();
         List<AcademicRecord> originals = List.of(
                 new AcademicRecord("CS101", "Programming, Fundamentals", 3.0, 55.0),
                 new AcademicRecord("CS101", "Programming, Fundamentals", 3.0, 78.0));
@@ -50,14 +54,14 @@ class FileIntegrationTest {
         List<AcademicRecord> imported = new AcademicRecordCsvImporter().importFile(output);
 
         assertEquals(2, imported.size());
-        assertEquals(55.0, imported.get(0).getGrade());
-        assertEquals(78.0, imported.get(1).getGrade());
+        assertEquals(55.0, imported.get(0).getGrade(), 0.000_001);
+        assertEquals(78.0, imported.get(1).getGrade(), 0.000_001);
         assertTrue(Files.size(output) > 0);
     }
 
     @Test
-    void xlsxImporterKeepsRelevanceAtCourseLevel(@TempDir Path temporaryDirectory)
-            throws IOException {
+    public void xlsxImporterKeepsRelevanceAtCourseLevel() throws IOException {
+        Path temporaryDirectory = temporaryFolder.getRoot().toPath();
         Path workbookPath = temporaryDirectory.resolve("programme.xlsx");
         try (Workbook workbook = new XSSFWorkbook();
                 OutputStream output = Files.newOutputStream(workbookPath)) {

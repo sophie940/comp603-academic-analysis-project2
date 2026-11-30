@@ -15,21 +15,29 @@
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <maven.compiler.release>17</maven.compiler.release>
         <poi.version>5.5.1</poi.version>
-        <junit.version>5.12.0</junit.version>
+        <derby.version>10.14.2.0</derby.version>
+        <junit.version>4.13.2</junit.version>
     </properties>
 
     <dependencies>
-        <!-- Required in Stage 3 for the predefined XLSX programme importer. -->
+        <!-- Required for the predefined XLSX programme importer. -->
         <dependency>
             <groupId>org.apache.poi</groupId>
             <artifactId>poi-ooxml</artifactId>
             <version>${poi.version}</version>
         </dependency>
 
-        <!-- Required in Stage 7 for the specified JUnit 5 test suite. -->
+        <!-- Apache Derby Embedded database for Project 2 persistence. -->
         <dependency>
-            <groupId>org.junit.jupiter</groupId>
-            <artifactId>junit-jupiter</artifactId>
+            <groupId>org.apache.derby</groupId>
+            <artifactId>derby</artifactId>
+            <version>${derby.version}</version>
+        </dependency>
+
+        <!-- Required JUnit 4 framework for unit and DAO tests. -->
+        <dependency>
+            <groupId>junit</groupId>
+            <artifactId>junit</artifactId>
             <version>${junit.version}</version>
             <scope>test</scope>
         </dependency>

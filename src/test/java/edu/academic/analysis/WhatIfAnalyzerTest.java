@@ -1,17 +1,17 @@
 package edu.academic.analysis;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotSame;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertThrows;
 
 import java.util.List;
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
-class WhatIfAnalyzerTest {
+public class WhatIfAnalyzerTest {
     private final WhatIfAnalyzer analyzer = new WhatIfAnalyzer();
 
     @Test
-    void simulationUsesMaximumOfOriginalAndExpectedGrade() {
+    public void simulationUsesMaximumOfOriginalAndExpectedGrade() {
         AcademicRecord original = new AcademicRecord("CS101", "Programming", 3.0, 90.0);
 
         double projected = analyzer.simulateOverall(
@@ -21,21 +21,21 @@ class WhatIfAnalyzerTest {
     }
 
     @Test
-    void simulationDoesNotMutateOriginalRecords() {
+    public void simulationDoesNotMutateOriginalRecords() {
         AcademicRecord failed = new AcademicRecord("CS101", "Programming", 3.0, 50.0);
         List<AcademicRecord> records = List.of(failed);
 
         analyzer.simulateOverall(records, List.of(failed), 85.0);
 
-        assertEquals(50.0, failed.getGrade());
+        assertEquals(50.0, failed.getGrade(), 0.000_001);
         AcademicRecord changedCopy = failed.withGrade(85.0);
         assertNotSame(failed, changedCopy);
-        assertEquals(50.0, failed.getGrade());
-        assertEquals(85.0, changedCopy.getGrade());
+        assertEquals(50.0, failed.getGrade(), 0.000_001);
+        assertEquals(85.0, changedCopy.getGrade(), 0.000_001);
     }
 
     @Test
-    void majorAnalysisRequiresStudyProgramme() {
+    public void majorAnalysisRequiresStudyProgramme() {
         List<AcademicRecord> records = List.of(
                 new AcademicRecord("CS101", "Programming", 3.0, 70.0));
 
@@ -44,7 +44,7 @@ class WhatIfAnalyzerTest {
     }
 
     @Test
-    void overallAnalysisWorksWithoutStudyProgramme() {
+    public void overallAnalysisWorksWithoutStudyProgramme() {
         List<AcademicRecord> records = List.of(
                 new AcademicRecord("CS101", "Programming", 3.0, 70.0));
 
@@ -56,7 +56,7 @@ class WhatIfAnalyzerTest {
     }
 
     @Test
-    void majorWhatIfUsesCourseLevelRelevance() {
+    public void majorWhatIfUsesCourseLevelRelevance() {
         StudyProgramme programme = new StudyProgramme(List.of(
                 new ProgrammeCourse("CS101", "Programming", 3, "Shared", true),
                 new ProgrammeCourse("GE101", "Writing", 2, "Shared", false)));

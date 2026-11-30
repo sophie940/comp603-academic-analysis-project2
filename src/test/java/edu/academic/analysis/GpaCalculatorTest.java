@@ -1,18 +1,18 @@
 package edu.academic.analysis;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 import java.util.List;
 import java.util.OptionalDouble;
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
-class GpaCalculatorTest {
+public class GpaCalculatorTest {
     private final GpaCalculator calculator = new GpaCalculator();
 
     @Test
-    void calculatesWeightedOverallGpa() {
+    public void calculatesWeightedOverallGpa() {
         List<AcademicRecord> records = List.of(
                 new AcademicRecord("CS101", "Programming", 3.0, 90.0),
                 new AcademicRecord("MA101", "Calculus", 2.0, 80.0));
@@ -24,7 +24,7 @@ class GpaCalculatorTest {
     }
 
     @Test
-    void duplicateCourseCodeUsesHighestGrade() {
+    public void duplicateCourseCodeUsesHighestGrade() {
         List<AcademicRecord> records = List.of(
                 new AcademicRecord("cs101", "Programming", 3.0, 55.0),
                 new AcademicRecord("CS101", "Programming", 3.0, 90.0));
@@ -35,7 +35,7 @@ class GpaCalculatorTest {
     }
 
     @Test
-    void duplicateCourseCodeRejectsInconsistentIdentity() {
+    public void duplicateCourseCodeRejectsInconsistentIdentity() {
         List<AcademicRecord> records = List.of(
                 new AcademicRecord("CS101", "Programming", 3.0, 55.0),
                 new AcademicRecord("CS101", "Different name", 3.0, 90.0));
@@ -45,17 +45,17 @@ class GpaCalculatorTest {
     }
 
     @Test
-    void gradePointTableUsesRequiredBoundaries() {
-        assertEquals(0.0, calculator.toGradePoint(59.0));
-        assertEquals(1.0, calculator.toGradePoint(60.0));
-        assertEquals(2.0, calculator.toGradePoint(70.0));
-        assertEquals(3.0, calculator.toGradePoint(80.0));
-        assertEquals(4.0, calculator.toGradePoint(90.0));
-        assertEquals(5.0, calculator.toGradePoint(100.0));
+    public void gradePointTableUsesRequiredBoundaries() {
+        assertEquals(0.0, calculator.toGradePoint(59.0), 0.000_001);
+        assertEquals(1.0, calculator.toGradePoint(60.0), 0.000_001);
+        assertEquals(2.0, calculator.toGradePoint(70.0), 0.000_001);
+        assertEquals(3.0, calculator.toGradePoint(80.0), 0.000_001);
+        assertEquals(4.0, calculator.toGradePoint(90.0), 0.000_001);
+        assertEquals(5.0, calculator.toGradePoint(100.0), 0.000_001);
     }
 
     @Test
-    void duplicateCourseCodeRejectsInconsistentCredits() {
+    public void duplicateCourseCodeRejectsInconsistentCredits() {
         List<AcademicRecord> records = List.of(
                 new AcademicRecord("CS101", "Programming", 3.0, 55.0),
                 new AcademicRecord("CS101", "Programming", 4.0, 90.0));
@@ -65,7 +65,7 @@ class GpaCalculatorTest {
     }
 
     @Test
-    void relevanceIsDecidedPerCourseEvenWithinSameCategory() {
+    public void relevanceIsDecidedPerCourseEvenWithinSameCategory() {
         ProgrammeCourse relevant = new ProgrammeCourse(
                 "CS101", "Programming", 3.0, "Shared", true);
         ProgrammeCourse notRelevant = new ProgrammeCourse(
@@ -81,7 +81,7 @@ class GpaCalculatorTest {
     }
 
     @Test
-    void defaultChineseCategoriesProduceExpectedMajorGpa() {
+    public void defaultChineseCategoriesProduceExpectedMajorGpa() {
         ProgrammeCourse required = new ProgrammeCourse("A", "A", 1, "学科必修");
         ProgrammeCourse limitedMajor = new ProgrammeCourse("B", "B", 1, "学科限选");
         ProgrammeCourse optionalGeneral = new ProgrammeCourse("C", "C", 1, "通识任选");
@@ -104,7 +104,7 @@ class GpaCalculatorTest {
     }
 
     @Test
-    void emptyRecordCollectionProducesEmptyGpa() {
+    public void emptyRecordCollectionProducesEmptyGpa() {
         assertTrue(calculator.calculateOverall(List.of()).isEmpty());
     }
 }

@@ -1,8 +1,7 @@
 package edu.academic.analysis;
 
-import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -19,13 +18,17 @@ import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
-import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
-class OutputIntegrationTest {
+public class OutputIntegrationTest {
+
+    @Rule
+    public TemporaryFolder temporaryFolder = new TemporaryFolder();
 
     @Test
-    void blankCsvPathUsesSampleAndOverallWorksWithoutProgramme() {
+    public void blankCsvPathUsesSampleAndOverallWorksWithoutProgramme() {
         String output = runCui("2\n\n3\n5\n0\n");
 
         assertTrue(output.contains("CSV path [default: samples/academic-records.csv]: "));
@@ -35,8 +38,8 @@ class OutputIntegrationTest {
     }
 
     @Test
-    void nonBlankMissingCsvPathIsRejectedBeforeRetryingWithSample(@TempDir Path tempDirectory) {
-        Path missing = tempDirectory.resolve("missing.csv");
+    public void nonBlankMissingCsvPathIsRejectedBeforeRetryingWithSample() {
+        Path missing = temporaryFolder.getRoot().toPath().resolve("missing.csv");
 
         String output = runCui("2\n" + missing + "\n\n3\n0\n");
 
@@ -46,7 +49,7 @@ class OutputIntegrationTest {
     }
 
     @Test
-    void blankXlsxPathUsesSample() {
+    public void blankXlsxPathUsesSample() {
         String output = runCui("2\n\n1\n\n6\n0\n");
 
         assertTrue(output.contains("XLSX path [default: samples/study-programme.xlsx]: "));
@@ -55,7 +58,7 @@ class OutputIntegrationTest {
     }
 
     @Test
-    void pdfOptionClearlyStatesThatItIsNotEnabled() {
+    public void pdfOptionClearlyStatesThatItIsNotEnabled() {
         String output = runCui("2\n\n2\n3\n0\n");
 
         assertTrue(output.contains("PDF import is not implemented in this release"));
@@ -63,8 +66,8 @@ class OutputIntegrationTest {
     }
 
     @Test
-    void reimportingCsvReplacesCurrentRecords(@TempDir Path tempDirectory) throws IOException {
-        Path replacement = tempDirectory.resolve("replacement.csv");
+    public void reimportingCsvReplacesCurrentRecords() throws IOException {
+        Path replacement = temporaryFolder.getRoot().toPath().resolve("replacement.csv");
         Files.writeString(replacement,
                 "courseCode,courseName,credits,grade\nNEW101,Replacement Course,2,100\n",
                 StandardCharsets.UTF_8);
@@ -76,9 +79,8 @@ class OutputIntegrationTest {
     }
 
     @Test
-    void reimportingXlsxReplacesCurrentProgramme(@TempDir Path tempDirectory)
-            throws IOException {
-        Path replacement = tempDirectory.resolve("replacement.xlsx");
+    public void reimportingXlsxReplacesCurrentProgramme() throws IOException {
+        Path replacement = temporaryFolder.getRoot().toPath().resolve("replacement.xlsx");
         createProgrammeWorkbook(replacement, "GE101", "Academic Communication", true);
 
         String output = runCui(
@@ -89,7 +91,7 @@ class OutputIntegrationTest {
     }
 
     @Test
-    void majorFunctionWithoutProgrammeShowsClearMessage() {
+    public void majorFunctionWithoutProgrammeShowsClearMessage() {
         String output = runCui("2\n\n3\n6\n0\n");
 
         assertTrue(output.contains("This Major/Relevant function requires a StudyProgramme"));
@@ -97,9 +99,9 @@ class OutputIntegrationTest {
     }
 
     @Test
-    void recommendationOutputShowsAllCodesNamesAndDifferentPlanSizes(
-            @TempDir Path tempDirectory) throws IOException {
-        Path records = tempDirectory.resolve("planning.csv");
+    public void recommendationOutputShowsAllCodesNamesAndDifferentPlanSizes()
+            throws IOException {
+        Path records = temporaryFolder.getRoot().toPath().resolve("planning.csv");
         Files.writeString(records,
                 "courseCode,courseName,credits,grade\n"
                         + "A101,Alpha Course,1,60\n"
@@ -124,8 +126,8 @@ class OutputIntegrationTest {
     }
 
     @Test
-    void outputPathValidationRejectsDirectoriesAndAcceptsFullFilePaths(
-            @TempDir Path tempDirectory) {
+    public void outputPathValidationRejectsDirectoriesAndAcceptsFullFilePaths() {
+        Path tempDirectory = temporaryFolder.getRoot().toPath();
         Path csv = tempDirectory.resolve("saved-records.csv");
         Path report = tempDirectory.resolve("analysis-report.txt");
 
@@ -136,12 +138,13 @@ class OutputIntegrationTest {
                         tempDirectory.resolve("saved-records"), ".csv"));
         assertThrows(IllegalArgumentException.class,
                 () -> AcademicAnalysisCUI.validateOutputFilePath(csv, ".txt"));
-        assertDoesNotThrow(() -> AcademicAnalysisCUI.validateOutputFilePath(csv, ".csv"));
-        assertDoesNotThrow(() -> AcademicAnalysisCUI.validateOutputFilePath(report, ".txt"));
+        AcademicAnalysisCUI.validateOutputFilePath(csv, ".csv");
+        AcademicAnalysisCUI.validateOutputFilePath(report, ".txt");
     }
 
     @Test
-    void savingToDirectoryPathIsRejectedByCui(@TempDir Path tempDirectory) {
+    public void savingToDirectoryPathIsRejectedByCui() {
+        Path tempDirectory = temporaryFolder.getRoot().toPath();
         String output = runCui("2\n\n3\n11\n" + tempDirectory + "\n0\n");
 
         assertTrue(output.contains("a folder is not enough; enter the complete file path"));
@@ -149,8 +152,8 @@ class OutputIntegrationTest {
     }
 
     @Test
-    void cuiExportsReportToValidatedTxtPath(@TempDir Path tempDirectory) {
-        Path report = tempDirectory.resolve("analysis-report.txt");
+    public void cuiExportsReportToValidatedTxtPath() {
+        Path report = temporaryFolder.getRoot().toPath().resolve("analysis-report.txt");
 
         String output = runCui("2\n\n3\n7\n\n12\n" + report + "\n0\n");
 
@@ -159,8 +162,8 @@ class OutputIntegrationTest {
     }
 
     @Test
-    void exporterIncludesClosestPlanAndGap(@TempDir Path temporaryDirectory)
-            throws IOException {
+    public void exporterIncludesClosestPlanAndGap() throws IOException {
+        Path temporaryDirectory = temporaryFolder.getRoot().toPath();
         AcademicRecord course = new AcademicRecord("CS101", "Programming", 3, 60);
         RetakeScenario closest = new RetakeScenario(
                 List.of(course),

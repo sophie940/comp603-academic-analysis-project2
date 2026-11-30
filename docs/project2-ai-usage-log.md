@@ -6,6 +6,8 @@ This log records actual GenAI use during Project 2. New entries should be added 
 |---:|---|---|---|---|---|---|
 | 1 | Planning | OpenAI Codex | Review the Project 2 requirements and identify the next steps for extending the Project 1 GPA and retake-planning system. | Proposed GUI, Derby Embedded, DAO, testing, Git and a staged implementation plan. | Accepted the staged plan as a draft. No production code was changed. The team will confirm Swing/JavaFX, Derby and JUnit requirements with the lecturer. | `docs/project2-plan.md` |
 | 2 | Repository setup | OpenAI Codex | Create a safe Project 2 working copy and Git branch structure while preserving the Project 1 baseline. | Created a local baseline commit, `project1-final` and `project2-dev` branches, and ignore rules. | Reviewed the branch names and kept the Project 1 source unchanged. | Git history |
+| 3 | Repository & build setup | Antigravity (Gemini) | Review Project 1 codebase against Assignment 2 rubric, fix Git config/gitignore, and upgrade Maven to Derby Embedded + JUnit 4. | Identified that Project 1 used JUnit 5 (`junit-jupiter`) while Assignment 2 requires JUnit 4, and found tracked `build/` artifacts and missing `AcademicDB/` ignore rule. | Updated `.gitignore`, untracked `build/` jar, configured individual Git author (`Qihe Feng`), added `derby:10.14.2.0` and `junit:4.13.2` in `pom.xml`, and migrated all 5 existing test classes to JUnit 4. | Commit `2218068`, `pom.xml`, `src/test/java/` |
+| 4 | Database schema & division | Antigravity (Gemini) | Design Derby Embedded 4-table schema and equal 50/50 pair division across GUI, Service, DAO, and JUnit 4 tests. | Proposed 4 tables (`ACADEMIC_RECORDS`, `PROGRAMME_COURSES`, `SYSTEM_SETTINGS`, `SAVED_PLANS`) and split ownership into Data/Records line (Qihe) and Diagnosis/Planner line (Xinyan). | Accepted the 4-table schema (using `GENERATED ALWAYS AS IDENTITY` for `ACADEMIC_RECORDS` to preserve multiple retake attempts) and rejected adding scanned-PDF OCR (Tika/Tesseract) to keep zero-manual-config compliance. | `docs/project2-ai-usage-log.md` |
 
 ## Human-designed decisions recorded so far
 
@@ -27,4 +29,4 @@ Add a row for each real use of GenAI during:
 - refactoring;
 - report and video preparation.
 
-For each row, record what was accepted, rejected or rewritten and why. Sections 2.6 and 3.7 must remain student-authored and must not be generated, rewritten or polished by GenAI.
+For each row, record what was accepted, rejected or rewritten and why. Sections 1.2 and 2.2 of the Project 2 report must remain student-authored and must not be generated, rewritten or polished by GenAI.

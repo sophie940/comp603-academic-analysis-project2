@@ -1,16 +1,16 @@
 package edu.academic.analysis;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 import java.util.List;
-import org.junit.jupiter.api.Test;
+import org.junit.Test;
 
-class RetakePlannerTest {
+public class RetakePlannerTest {
 
     @Test
-    void everyQualifyingPlanContainsAllFailedCourses() {
+    public void everyQualifyingPlanContainsAllFailedCourses() {
         RetakePlanner planner = new RetakePlanner(new WhatIfAnalyzer(), 2, 60.0);
         List<AcademicRecord> records = List.of(
                 new AcademicRecord("CS101", "Programming", 3.0, 50.0),
@@ -24,7 +24,7 @@ class RetakePlannerTest {
     }
 
     @Test
-    void failedCourseCountAboveMaximumIsConstraintConflict() {
+    public void failedCourseCountAboveMaximumIsConstraintConflict() {
         RetakePlanner planner = new RetakePlanner(new WhatIfAnalyzer(), 1, 60.0);
         List<AcademicRecord> records = List.of(
                 new AcademicRecord("CS101", "Programming", 3.0, 50.0),
@@ -35,7 +35,7 @@ class RetakePlannerTest {
     }
 
     @Test
-    void returnsTargetReachedWhenAQualifyingPlanExists() {
+    public void returnsTargetReachedWhenAQualifyingPlanExists() {
         RetakePlanner planner = new RetakePlanner(new WhatIfAnalyzer(), 1, 60.0);
         List<AcademicRecord> records = List.of(
                 new AcademicRecord("CS101", "Programming", 3.0, 50.0));
@@ -44,11 +44,11 @@ class RetakePlannerTest {
 
         assertEquals(RecommendationStatus.TARGET_REACHED, result.getStatus());
         assertEquals(1, result.getPlans().size());
-        assertEquals(4.0, result.getPlans().get(0).getProjectedGpa().orElseThrow());
+        assertEquals(4.0, result.getPlans().get(0).getProjectedGpa().orElseThrow(), 0.000_001);
     }
 
     @Test
-    void returnsNotReachedWhenNoPlanQualifiesWithinLimit() {
+    public void returnsNotReachedWhenNoPlanQualifiesWithinLimit() {
         RetakePlanner planner = new RetakePlanner(new WhatIfAnalyzer(), 1, 60.0);
         List<AcademicRecord> records = List.of(
                 new AcademicRecord("CS101", "Programming", 3.0, 60.0));
@@ -62,7 +62,7 @@ class RetakePlannerTest {
     }
 
     @Test
-    void alreadyMetRequiresNoFailedCourses() {
+    public void alreadyMetRequiresNoFailedCourses() {
         RetakePlanner planner = new RetakePlanner(new WhatIfAnalyzer(), 2, 60.0);
         List<AcademicRecord> records = List.of(
                 new AcademicRecord("CS101", "Programming", 3.0, 90.0));
@@ -74,7 +74,7 @@ class RetakePlannerTest {
     }
 
     @Test
-    void acceptsMaximumTargetGpaOfFive() {
+    public void acceptsMaximumTargetGpaOfFive() {
         RetakePlanner planner = new RetakePlanner(new WhatIfAnalyzer(), 1, 60.0);
         List<AcademicRecord> records = List.of(
                 new AcademicRecord("CS101", "Programming", 3.0, 50.0));
@@ -82,13 +82,13 @@ class RetakePlannerTest {
         RecommendationResult result = planner.recommendOverall(records, 5.0, 100.0);
 
         assertEquals(RecommendationStatus.TARGET_REACHED, result.getStatus());
-        assertEquals(5.0, result.getPlans().get(0).getProjectedGpa().orElseThrow());
+        assertEquals(5.0, result.getPlans().get(0).getProjectedGpa().orElseThrow(), 0.000_001);
         assertThrows(IllegalArgumentException.class,
                 () -> planner.recommendOverall(records, 5.01, 100.0));
     }
 
     @Test
-    void reachedPlansAreOrderedByCourseCount() {
+    public void reachedPlansAreOrderedByCourseCount() {
         RetakePlanner planner = new RetakePlanner(new WhatIfAnalyzer(), 2, 60.0);
         List<AcademicRecord> records = List.of(
                 new AcademicRecord("A", "A", 1.0, 60.0),
@@ -104,7 +104,7 @@ class RetakePlannerTest {
     }
 
     @Test
-    void equalCourseCountIsOrderedByProjectedGpaDescending() {
+    public void equalCourseCountIsOrderedByProjectedGpaDescending() {
         RetakePlanner planner = new RetakePlanner(new WhatIfAnalyzer(), 1, 60.0);
         List<AcademicRecord> records = List.of(
                 new AcademicRecord("A", "A", 1.0, 60.0),
@@ -119,7 +119,7 @@ class RetakePlannerTest {
     }
 
     @Test
-    void majorPlansStillContainFailedNonRelevantCourses() {
+    public void majorPlansStillContainFailedNonRelevantCourses() {
         RetakePlanner planner = new RetakePlanner(new WhatIfAnalyzer(), 2, 60.0);
         StudyProgramme programme = new StudyProgramme(List.of(
                 new ProgrammeCourse("CS101", "Programming", 3, "Major", true),
@@ -137,7 +137,7 @@ class RetakePlannerTest {
     }
 
     @Test
-    void majorOptionalCandidatesMustBeCourseLevelRelevant() {
+    public void majorOptionalCandidatesMustBeCourseLevelRelevant() {
         RetakePlanner planner = new RetakePlanner(new WhatIfAnalyzer(), 2, 60.0);
         StudyProgramme programme = new StudyProgramme(List.of(
                 new ProgrammeCourse("CS101", "Programming", 3, "Shared", true),
