@@ -4,17 +4,16 @@ import edu.academic.analysis.dao.AcademicRecordDao;
 import edu.academic.analysis.dao.DBManager;
 import edu.academic.analysis.dao.ProgrammeDao;
 import edu.academic.analysis.dao.SettingsDao;
+import edu.academic.analysis.service.DiagnosisPlanService;
 import edu.academic.analysis.service.RecordProgrammeService;
 import edu.academic.analysis.ui.MainFrame;
 import edu.academic.analysis.ui.ProgrammePanel;
 import edu.academic.analysis.ui.RecordsPanel;
-import java.awt.BorderLayout;
+import edu.academic.analysis.ui.RetakePlannerPanel;
+import edu.academic.analysis.ui.WhatIfPanel;
 import java.io.IOException;
 import java.sql.SQLException;
-import javax.swing.JLabel;
 import javax.swing.JOptionPane;
-import javax.swing.JPanel;
-import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
 
 /**
@@ -44,16 +43,17 @@ public final class Main {
             System.err.println("Initial sample data seeding skipped: " + ex.getMessage());
         }
 
+        DiagnosisPlanService diagnosisPlanService = new DiagnosisPlanService(dbManager);
         SwingUtilities.invokeLater(() -> {
             try {
                 RecordsPanel recordsPanel = new RecordsPanel(recordProgrammeService);
                 ProgrammePanel programmePanel = new ProgrammePanel(recordProgrammeService);
-                JPanel whatIfPlaceholder = createPlaceholderPanel(
-                        "What-If Diagnosis Panel (to be integrated from teammate)");
-                JPanel plannerPlaceholder = createPlaceholderPanel(
-                        "Retake Planner & History Panel (to be integrated from teammate)");
+                WhatIfPanel whatIfPanel = new WhatIfPanel(diagnosisPlanService);
+                RetakePlannerPanel retakePlannerPanel = new RetakePlannerPanel(diagnosisPlanService);
+                recordProgrammeService.addListener(whatIfPanel);
+                recordProgrammeService.addListener(retakePlannerPanel);
                 MainFrame frame = new MainFrame(
-                        recordsPanel, programmePanel, whatIfPlaceholder, plannerPlaceholder);
+                        recordsPanel, programmePanel, whatIfPanel, retakePlannerPanel);
                 frame.setVisible(true);
             } catch (Exception ex) {
                 JOptionPane.showMessageDialog(
@@ -63,11 +63,5 @@ public final class Main {
                         JOptionPane.ERROR_MESSAGE);
             }
         });
-    }
-
-    private static JPanel createPlaceholderPanel(String text) {
-        JPanel panel = new JPanel(new BorderLayout());
-        panel.add(new JLabel(text, SwingConstants.CENTER), BorderLayout.CENTER);
-        return panel;
     }
 }
