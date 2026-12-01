@@ -13,6 +13,9 @@ This log records actual GenAI use during Project 2. New entries should be added 
 
 **Database implementation evidence (entry 6).** After reviewing the four tables, Xinyan confirmed “我们已经确认这四张表的字段了，把semester_note删掉后” and requested the DBManager implementation with “OK你来写吧”. Commit `66ba84f` contains the resulting schema and DAOs. On 2026-11-30, running `mvn clean test` on that commit produced `Tests run: 43, Failures: 0, Errors: 0, Skipped: 0` and `BUILD SUCCESS`. The restart checks above were separate from the 43 Maven tests.
 
+| 7 | Bug fix & verification | Antigravity (Gemini) | Fix JDBC connection leaks in `AcademicRecordDao` and `ProgrammeDao` where `Connection` was not closed after acquiring from `ConnectionProvider`, and add a regression test verifying `isClosed()` is true. | Wrapped all 11 connection-acquiring methods in `try-with-resources` (keeping transaction commit/rollback inside), updated `ConnectionProvider` contract, and added `daoOperationsCloseEveryAcquiredConnection`. | Verified all 13 acquired connections are closed after normal operations and rollback failure (`44/44` JUnit 4 tests passed). | Commit `2f66a4a`, `AcademicRecordDaoTest` |
+| 8 | Service & GUI scaffolding | Antigravity (Gemini) | Implement `FileImporterFactory`, `AcademicDataListener`, `RecordProgrammeService`, and initial Swing `MainFrame`, `RecordsPanel`, and `ProgrammePanel` aligned with team interface agreements. | Created service coordination layer, first-run sample seeding with `sample_seeded` flag, and initial Swing panels (`RecordsPanel`, `ProgrammePanel`) without embedding SQL or GPA logic in GUI handlers. | Retained initial crowded `FlowLayout` toolbar in `RecordsPanel` as v1 baseline to capture Before screenshots before Day 3 UI refactoring. | `src/main/java/edu/academic/analysis/service/`, `src/main/java/edu/academic/analysis/ui/` |
+
 ## Human-designed decisions recorded so far
 
 - The Project 1 topic remains the starting point for Project 2.
