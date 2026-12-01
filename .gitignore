@@ -3,6 +3,7 @@ target/
 build/
 
 # IDE and local metadata
+.DS_Store
 .idea/
 .vscode/
 .codeartsdoer/
