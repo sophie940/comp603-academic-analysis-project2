@@ -3,6 +3,7 @@ package edu.academic.analysis.dao;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import edu.academic.analysis.AcademicRecord;
@@ -14,50 +15,46 @@ import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
-import org.junit.AfterClass;
 import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
 public class AcademicRecordDaoTest {
     private static final String TEST_DB_URL = "jdbc:derby:target/test-db-dao;create=true";
-    private static Connection sharedConnection;
 
     private AcademicRecordDao recordDao;
     private ProgrammeDao programmeDao;
 
     @BeforeClass
     public static void initDatabase() throws SQLException {
-        sharedConnection = DriverManager.getConnection(TEST_DB_URL);
-        ensureTableExists(
-                "ACADEMIC_RECORDS",
-                "CREATE TABLE ACADEMIC_RECORDS ("
-                        + "RECORD_ID INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, "
-                        + "COURSE_CODE VARCHAR(32) NOT NULL, "
-                        + "COURSE_NAME VARCHAR(120) NOT NULL, "
-                        + "CREDITS DOUBLE NOT NULL, "
-                        + "GRADE DOUBLE NOT NULL)");
-        ensureTableExists(
-                "PROGRAMME_COURSES",
-                "CREATE TABLE PROGRAMME_COURSES ("
-                        + "COURSE_CODE VARCHAR(32) PRIMARY KEY, "
-                        + "COURSE_NAME VARCHAR(120) NOT NULL, "
-                        + "CREDITS DOUBLE NOT NULL, "
-                        + "CATEGORY VARCHAR(80) NOT NULL, "
-                        + "IS_RELEVANT BOOLEAN NOT NULL)");
-    }
-
-    @AfterClass
-    public static void closeDatabase() throws SQLException {
-        if (sharedConnection != null && !sharedConnection.isClosed()) {
-            sharedConnection.close();
+        try (Connection conn = DriverManager.getConnection(TEST_DB_URL)) {
+            ensureTableExists(
+                    conn,
+                    "ACADEMIC_RECORDS",
+                    "CREATE TABLE ACADEMIC_RECORDS ("
+                            + "RECORD_ID INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY, "
+                            + "COURSE_CODE VARCHAR(128) NOT NULL, "
+                            + "COURSE_NAME VARCHAR(1024) NOT NULL, "
+                            + "CREDITS DOUBLE NOT NULL, "
+                            + "GRADE DOUBLE NOT NULL)");
+            ensureTableExists(
+                    conn,
+                    "PROGRAMME_COURSES",
+                    "CREATE TABLE PROGRAMME_COURSES ("
+                            + "COURSE_CODE VARCHAR(128) PRIMARY KEY, "
+                            + "COURSE_NAME VARCHAR(1024) NOT NULL, "
+                            + "CREDITS DOUBLE NOT NULL, "
+                            + "CATEGORY VARCHAR(256) NOT NULL, "
+                            + "IS_RELEVANT BOOLEAN NOT NULL)");
         }
     }
 
     @Before
     public void setUp() throws SQLException {
-        ConnectionProvider provider = () -> sharedConnection;
+        ConnectionProvider provider = () -> DriverManager.getConnection(TEST_DB_URL);
         recordDao = new AcademicRecordDao(provider);
         programmeDao = new ProgrammeDao(provider);
         recordDao.deleteAll();
@@ -125,11 +122,51 @@ public class AcademicRecordDaoTest {
         assertFalse(programmeDao.updateRelevance("MISSING999", true));
     }
 
-    private static void ensureTableExists(String tableName, String createSql) throws SQLException {
-        DatabaseMetaData meta = sharedConnection.getMetaData();
+    @Test
+    public void daoOperationsCloseEveryAcquiredConnection() throws SQLException {
+        List<Connection> acquiredConnections = new ArrayList<>();
+        ConnectionProvider trackingProvider = () -> {
+            Connection conn = DriverManager.getConnection(TEST_DB_URL);
+            acquiredConnections.add(conn);
+            return conn;
+        };
+
+        AcademicRecordDao trackedRecordDao = new AcademicRecordDao(trackingProvider);
+        ProgrammeDao trackedProgrammeDao = new ProgrammeDao(trackingProvider);
+
+        int id = trackedRecordDao.insert(new AcademicRecord("CS101", "Programming", 3.0, 62.0));
+        trackedRecordDao.findAll();
+        trackedRecordDao.findByFilter("CS", false, 60.0);
+        trackedRecordDao.update(id, new AcademicRecord("CS101", "Programming", 3.0, 85.0));
+        trackedRecordDao.replaceAll(List.of(
+                new AcademicRecord("CS101", "Programming", 3.0, 85.0),
+                new AcademicRecord("MA101", "Calculus", 4.0, 75.0)));
+        assertThrows(NullPointerException.class,
+                () -> trackedRecordDao.replaceAll(Arrays.asList(
+                        new AcademicRecord("CS101", "Programming", 3.0, 90.0), null)));
+        assertEquals(2, trackedRecordDao.findAll().size());
+        trackedRecordDao.deleteById(id);
+        trackedRecordDao.deleteAll();
+
+        StudyProgramme programme = new StudyProgramme(List.of(
+                new ProgrammeCourse("CS101", "Programming", 3.0, "Major", true)));
+        trackedProgrammeDao.replaceAll(programme);
+        trackedProgrammeDao.findAll();
+        trackedProgrammeDao.updateRelevance("CS101", false);
+        trackedProgrammeDao.deleteAll();
+
+        assertEquals(13, acquiredConnections.size());
+        for (Connection conn : acquiredConnections) {
+            assertTrue("Expected DAO connection to be closed after operation", conn.isClosed());
+        }
+    }
+
+    private static void ensureTableExists(
+            Connection conn, String tableName, String createSql) throws SQLException {
+        DatabaseMetaData meta = conn.getMetaData();
         try (ResultSet tables = meta.getTables(null, null, tableName, null)) {
             if (!tables.next()) {
-                try (Statement stmt = sharedConnection.createStatement()) {
+                try (Statement stmt = conn.createStatement()) {
                     stmt.executeUpdate(createSql);
                 }
             }

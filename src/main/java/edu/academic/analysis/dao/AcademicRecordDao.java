@@ -39,9 +39,9 @@ public final class AcademicRecordDao {
 
     public int insert(AcademicRecord record) throws SQLException {
         Objects.requireNonNull(record, "record must not be null");
-        Connection conn = connectionProvider.getConnection();
-        try (PreparedStatement ps = conn.prepareStatement(
-                INSERT_SQL, Statement.RETURN_GENERATED_KEYS)) {
+        try (Connection conn = connectionProvider.getConnection();
+                PreparedStatement ps = conn.prepareStatement(
+                        INSERT_SQL, Statement.RETURN_GENERATED_KEYS)) {
             bindRecord(ps, record);
             ps.executeUpdate();
             try (ResultSet keys = ps.getGeneratedKeys()) {
@@ -55,34 +55,32 @@ public final class AcademicRecordDao {
 
     public void replaceAll(Collection<AcademicRecord> records) throws SQLException {
         Objects.requireNonNull(records, "records must not be null");
-        Connection conn = connectionProvider.getConnection();
-        boolean previousAutoCommit = conn.getAutoCommit();
-        conn.setAutoCommit(false);
-        try {
-            try (PreparedStatement deletePs = conn.prepareStatement(DELETE_ALL_SQL)) {
-                deletePs.executeUpdate();
-            }
-            try (PreparedStatement insertPs = conn.prepareStatement(INSERT_SQL)) {
-                for (AcademicRecord record : records) {
-                    Objects.requireNonNull(record, "records must not contain null");
-                    bindRecord(insertPs, record);
-                    insertPs.addBatch();
+        try (Connection conn = connectionProvider.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                try (PreparedStatement deletePs = conn.prepareStatement(DELETE_ALL_SQL)) {
+                    deletePs.executeUpdate();
                 }
-                insertPs.executeBatch();
+                try (PreparedStatement insertPs = conn.prepareStatement(INSERT_SQL)) {
+                    for (AcademicRecord record : records) {
+                        Objects.requireNonNull(record, "records must not contain null");
+                        bindRecord(insertPs, record);
+                        insertPs.addBatch();
+                    }
+                    insertPs.executeBatch();
+                }
+                conn.commit();
+            } catch (SQLException | RuntimeException ex) {
+                conn.rollback();
+                throw ex;
             }
-            conn.commit();
-        } catch (SQLException | RuntimeException ex) {
-            conn.rollback();
-            throw ex;
-        } finally {
-            conn.setAutoCommit(previousAutoCommit);
         }
     }
 
     public List<PersistedRecord> findAll() throws SQLException {
-        Connection conn = connectionProvider.getConnection();
         List<PersistedRecord> results = new ArrayList<>();
-        try (PreparedStatement ps = conn.prepareStatement(SELECT_ALL_SQL);
+        try (Connection conn = connectionProvider.getConnection();
+                PreparedStatement ps = conn.prepareStatement(SELECT_ALL_SQL);
                 ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
                 results.add(mapRow(rs));
@@ -106,9 +104,9 @@ public final class AcademicRecordDao {
         }
         sql.append(" ORDER BY RECORD_ID");
 
-        Connection conn = connectionProvider.getConnection();
         List<PersistedRecord> results = new ArrayList<>();
-        try (PreparedStatement ps = conn.prepareStatement(sql.toString())) {
+        try (Connection conn = connectionProvider.getConnection();
+                PreparedStatement ps = conn.prepareStatement(sql.toString())) {
             int paramIndex = 1;
             if (hasKeyword) {
                 String pattern = "%" + normalizedKeyword + "%";
@@ -129,8 +127,8 @@ public final class AcademicRecordDao {
 
     public boolean update(int recordId, AcademicRecord updated) throws SQLException {
         Objects.requireNonNull(updated, "updated record must not be null");
-        Connection conn = connectionProvider.getConnection();
-        try (PreparedStatement ps = conn.prepareStatement(UPDATE_SQL)) {
+        try (Connection conn = connectionProvider.getConnection();
+                PreparedStatement ps = conn.prepareStatement(UPDATE_SQL)) {
             bindRecord(ps, updated);
             ps.setInt(5, recordId);
             return ps.executeUpdate() > 0;
@@ -138,16 +136,16 @@ public final class AcademicRecordDao {
     }
 
     public boolean deleteById(int recordId) throws SQLException {
-        Connection conn = connectionProvider.getConnection();
-        try (PreparedStatement ps = conn.prepareStatement(DELETE_BY_ID_SQL)) {
+        try (Connection conn = connectionProvider.getConnection();
+                PreparedStatement ps = conn.prepareStatement(DELETE_BY_ID_SQL)) {
             ps.setInt(1, recordId);
             return ps.executeUpdate() > 0;
         }
     }
 
     public void deleteAll() throws SQLException {
-        Connection conn = connectionProvider.getConnection();
-        try (PreparedStatement ps = conn.prepareStatement(DELETE_ALL_SQL)) {
+        try (Connection conn = connectionProvider.getConnection();
+                PreparedStatement ps = conn.prepareStatement(DELETE_ALL_SQL)) {
             ps.executeUpdate();
         }
     }

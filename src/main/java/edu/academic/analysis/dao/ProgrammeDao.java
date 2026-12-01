@@ -8,6 +8,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 
 /**
@@ -34,37 +35,35 @@ public final class ProgrammeDao {
 
     public void replaceAll(StudyProgramme programme) throws SQLException {
         Objects.requireNonNull(programme, "programme must not be null");
-        Connection conn = connectionProvider.getConnection();
-        boolean previousAutoCommit = conn.getAutoCommit();
-        conn.setAutoCommit(false);
-        try {
-            try (PreparedStatement deletePs = conn.prepareStatement(DELETE_ALL_SQL)) {
-                deletePs.executeUpdate();
-            }
-            try (PreparedStatement insertPs = conn.prepareStatement(INSERT_SQL)) {
-                for (ProgrammeCourse course : programme.getCourses()) {
-                    insertPs.setString(1, course.getCourseCode());
-                    insertPs.setString(2, course.getCourseName());
-                    insertPs.setDouble(3, course.getCredits());
-                    insertPs.setString(4, course.getCategory());
-                    insertPs.setBoolean(5, course.isRelevant());
-                    insertPs.addBatch();
+        try (Connection conn = connectionProvider.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                try (PreparedStatement deletePs = conn.prepareStatement(DELETE_ALL_SQL)) {
+                    deletePs.executeUpdate();
                 }
-                insertPs.executeBatch();
+                try (PreparedStatement insertPs = conn.prepareStatement(INSERT_SQL)) {
+                    for (ProgrammeCourse course : programme.getCourses()) {
+                        insertPs.setString(1, course.getCourseCode());
+                        insertPs.setString(2, course.getCourseName());
+                        insertPs.setDouble(3, course.getCredits());
+                        insertPs.setString(4, course.getCategory());
+                        insertPs.setBoolean(5, course.isRelevant());
+                        insertPs.addBatch();
+                    }
+                    insertPs.executeBatch();
+                }
+                conn.commit();
+            } catch (SQLException | RuntimeException ex) {
+                conn.rollback();
+                throw ex;
             }
-            conn.commit();
-        } catch (SQLException | RuntimeException ex) {
-            conn.rollback();
-            throw ex;
-        } finally {
-            conn.setAutoCommit(previousAutoCommit);
         }
     }
 
     public List<ProgrammeCourse> findAll() throws SQLException {
-        Connection conn = connectionProvider.getConnection();
         List<ProgrammeCourse> courses = new ArrayList<>();
-        try (PreparedStatement ps = conn.prepareStatement(SELECT_ALL_SQL);
+        try (Connection conn = connectionProvider.getConnection();
+                PreparedStatement ps = conn.prepareStatement(SELECT_ALL_SQL);
                 ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
                 courses.add(new ProgrammeCourse(
@@ -85,17 +84,17 @@ public final class ProgrammeDao {
 
     public boolean updateRelevance(String courseCode, boolean relevant) throws SQLException {
         Objects.requireNonNull(courseCode, "courseCode must not be null");
-        Connection conn = connectionProvider.getConnection();
-        try (PreparedStatement ps = conn.prepareStatement(UPDATE_RELEVANCE_SQL)) {
+        try (Connection conn = connectionProvider.getConnection();
+                PreparedStatement ps = conn.prepareStatement(UPDATE_RELEVANCE_SQL)) {
             ps.setBoolean(1, relevant);
-            ps.setString(2, courseCode.trim().toUpperCase());
+            ps.setString(2, courseCode.trim().toUpperCase(Locale.ROOT));
             return ps.executeUpdate() > 0;
         }
     }
 
     public void deleteAll() throws SQLException {
-        Connection conn = connectionProvider.getConnection();
-        try (PreparedStatement ps = conn.prepareStatement(DELETE_ALL_SQL)) {
+        try (Connection conn = connectionProvider.getConnection();
+                PreparedStatement ps = conn.prepareStatement(DELETE_ALL_SQL)) {
             ps.executeUpdate();
         }
     }
