@@ -7,7 +7,14 @@ import edu.academic.analysis.service.AcademicDataListener;
 import edu.academic.analysis.service.DiagnosisPlanService;
 import edu.academic.analysis.service.GeneratedPlanBundle;
 import edu.academic.analysis.service.PlanningSettings;
+import edu.academic.analysis.RecommendationStatus;
 import java.awt.BorderLayout;
+import java.awt.FlowLayout;
+import java.awt.GraphicsEnvironment;
+import java.awt.GridLayout;
+import java.awt.event.MouseEvent;
+import java.time.format.DateTimeFormatter;
+import static edu.academic.analysis.ui.UiTheme.*;
 import java.io.IOException;
 import java.sql.SQLException;
 import java.util.Objects;
@@ -19,82 +26,152 @@ import static edu.academic.analysis.ui.PanelControls.*;
 public class RetakePlannerPanel extends JPanel implements AcademicDataListener {
     private final DiagnosisPlanService service;
     private GeneratedPlanBundle latestBundle;
-    private final JComboBox<GpaScope> scope = new JComboBox<>(GpaScope.values());
-    private final JTextField target = new JTextField(5);
-    private final JTextField maximum = new JTextField(4);
-    private final JTextField pass = new JTextField(5);
-    private final JTextField expected = new JTextField(5);
-    private final JLabel status = new JLabel();
-    private final JLabel result = new JLabel("Generate a plan to see results.");
+    private final JComboBox<GpaScope> scope = scopeBox();
+    private final JTextField target = createTextField(5);
+    private final JTextField maximum = createTextField(4);
+    private final JTextField pass = createTextField(5);
+    private final JTextField expected = createTextField(5);
+    private final JLabel status = caption("");
+    private final JLabel baseline = new JLabel("—");
+    private final JLabel goalValue = new JLabel("—");
+    private final JLabel best = new JLabel("—");
+    private final JLabel historyCount = caption("");
+    private final PillBadge badge = createPillBadge("Ready", ACCENT_BLUE_SOFT, ACCENT_BLUE);
+    private static final DateTimeFormatter HISTORY_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     private final DefaultTableModel plans = table("Selected Courses", "Baseline GPA", "Projected GPA", "Improvement");
-    private final DefaultTableModel history = table("ID", "Created At", "Scope", "Baseline GPA", "Target GPA",
-            "Projected GPA", "Status", "Selected Courses");
-    private final JTable historyTable = new JTable(history);
+    private final DefaultTableModel history = table("ID", "Created At", "Scope", "Baseline", "Target",
+            "Projected", "Status", "Selected Courses");
+    private final JTable historyTable = new JTable(history) {
+        @Override public String getToolTipText(MouseEvent event) {
+            int row = rowAtPoint(event.getPoint());
+            int col = columnAtPoint(event.getPoint());
+            return row < 0 || col < 0 ? null : Objects.toString(getValueAt(row, col), "");
+        }
+    };
 
     public RetakePlannerPanel() { this(new DiagnosisPlanService()); }
 
     public RetakePlannerPanel(DiagnosisPlanService service) {
-        super(new BorderLayout());
         this.service = Objects.requireNonNull(service);
-        JPanel controls = new JPanel();
-        controls.setLayout(new BoxLayout(controls, BoxLayout.Y_AXIS));
-        JPanel criteria = new JPanel();
-        field(criteria, "GPA Scope", scope);
-        field(criteria, "Target GPA", target);
-        field(criteria, "Max Retake Courses", maximum);
-        controls.add(criteria);
-        JPanel grades = new JPanel();
-        field(grades, "Pass Grade", pass);
-        field(grades, "Expected Retake Grade", expected);
-        grades.add(button("Save Rules", status, () -> {
+        setOpaque(false);
+        setLayout(new BorderLayout(0, 14));
+        add(buildTop(), BorderLayout.NORTH);
+        JPanel cards = transparent(new GridLayout(2, 1, 0, 12));
+        cards.add(buildPlansCard());
+        cards.add(buildHistoryCard());
+        add(cards);
+        add(status, BorderLayout.SOUTH);
+        showRules(PlanningSettings.DEFAULTS);
+        try {
+            showRules(service.loadSettings());
+            refreshData();
+        } catch (SQLException | IllegalArgumentException ex) {
+            refreshData();
+            status.setText(errorMessage(ex));
+        }
+        scope.addActionListener(event -> refreshData());
+    }
+
+    private JPanel buildTop() {
+        JPanel top = transparent(new BorderLayout(0, 12));
+        JPanel actions = transparent(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        actions.add(wireAction(createSecondaryButton("Save Rules"), status, () -> {
             service.saveSettings(readRules());
             status.setText("Rules saved.");
         }));
-        grades.add(button("Generate Plan", status, this::generate));
-        controls.add(grades);
-        add(controls, BorderLayout.NORTH);
+        actions.add(wireAction(createPrimaryButton("Generate Plan"), status, this::generate));
+        top.add(createPageHeader("Retake Planner & History",
+                "Configure planning rules, generate optimal retake plans, and manage Derby-persisted snapshots",
+                actions), BorderLayout.NORTH);
+        JPanel kpis = transparent(new GridLayout(1, 3, 12, 0));
+        kpis.add(createKpiCard("Baseline GPA", baseline, "Current scope GPA"));
+        kpis.add(createKpiCard("Target GPA", goalValue, "Goal for generated plan"));
+        kpis.add(createKpiCard("Best Projected GPA", best, "Top recommended plan"));
+        baseline.setForeground(ACCENT_BLUE);
+        top.add(kpis);
+        JPanel rules = createGlassCard(new FlowLayout(FlowLayout.LEFT, 10, 4), 8);
+        field(rules, "Scope", scope);
+        field(rules, "Target GPA", target);
+        field(rules, "Max Courses", maximum);
+        field(rules, "Pass Grade", pass);
+        field(rules, "Expected Grade", expected);
+        top.add(rules, BorderLayout.SOUTH);
+        return top;
+    }
 
-        JPanel generated = new JPanel(new BorderLayout());
-        generated.add(result, BorderLayout.NORTH);
-        generated.add(new JScrollPane(new JTable(plans)), BorderLayout.CENTER);
-        JPanel actions = new JPanel();
-        actions.add(button("Save Snapshot", status, this::saveSnapshot));
-        actions.add(button("Export TXT Report", status, this::export));
-        generated.add(actions, BorderLayout.SOUTH);
-        JPanel saved = new JPanel(new BorderLayout());
-        saved.setBorder(BorderFactory.createTitledBorder("Saved plan history"));
+    private JPanel sectionHeader(String title, JLabel detail, JPanel actions) {
+        JPanel header = transparent(new BorderLayout());
+        JPanel labels = transparent(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        JLabel heading = new JLabel(title);
+        heading.setFont(FONT_SECTION_TITLE);
+        heading.setForeground(TEXT_PRIMARY);
+        labels.add(heading);
+        labels.add(Box.createHorizontalStrut(10));
+        labels.add(detail);
+        header.add(labels, BorderLayout.WEST);
+        header.add(actions, BorderLayout.EAST);
+        return header;
+    }
+
+    private JPanel buildPlansCard() {
+        JPanel card = createContentCard(new BorderLayout(0, 10), 16);
+        JPanel actions = transparent(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        actions.add(wireAction(createSecondaryButton("Save Snapshot"), status, this::saveSnapshot));
+        actions.add(wireAction(createSecondaryButton("Export TXT Report"), status, this::export));
+        card.add(sectionHeader("Recommended Plans", badge, actions), BorderLayout.NORTH);
+        JTable table = new JTable(plans);
+        styleTable(table);
+        widths(table, 360, 120, 120, 120);
+        card.add(wrapTable(table));
+        return card;
+    }
+
+    private JPanel buildHistoryCard() {
+        JPanel card = createContentCard(new BorderLayout(0, 10), 16);
+        JPanel actions = transparent(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        actions.add(wireAction(createDangerButton("Delete Selected"), status, this::deleteSnapshot));
+        card.add(sectionHeader("Saved Plan History", historyCount, actions), BorderLayout.NORTH);
         historyTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        saved.add(new JScrollPane(historyTable), BorderLayout.CENTER);
-        saved.add(button("Delete Selected Snapshot", status, this::deleteSnapshot), BorderLayout.SOUTH);
-        JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, generated, saved);
-        split.setResizeWeight(0.5);
-        add(split, BorderLayout.CENTER);
-        add(status, BorderLayout.SOUTH);
-        showRules(PlanningSettings.DEFAULTS);
-        refreshData();
+        styleTable(historyTable);
+        widths(historyTable, 44, 148, 88, 78, 74, 82, 176, 260);
+        historyTable.getColumnModel().getColumn(0).setMaxWidth(52);
+        historyTable.getColumnModel().getColumn(1).setMinWidth(142);
+        historyTable.getColumnModel().getColumn(2).setMinWidth(82);
+        historyTable.getColumnModel().getColumn(6).setMinWidth(168);
+        card.add(wrapTable(historyTable));
+        return card;
     }
 
     @Override
     public void onAcademicDataChanged() {
-        if (SwingUtilities.isEventDispatchThread()) {
-            refreshData();
-        } else {
-            SwingUtilities.invokeLater(this::refreshData);
-        }
+        Runnable update = () -> refresh("Academic data updated. Click Generate Plan to recalculate.");
+        if (SwingUtilities.isEventDispatchThread()) update.run();
+        else SwingUtilities.invokeLater(update);
     }
 
     public void refreshData() {
-        String message = "";
+        refresh("Click Generate Plan to calculate recommendations.");
+    }
+
+    private void refresh(String message) {
+        boolean hadPlan = latestBundle != null;
+        latestBundle = null;
+        plans.setRowCount(0);
+        goalValue.setText("—");
+        best.setText("—");
+        best.setForeground(TEXT_PRIMARY);
+        if (hadPlan) badge.updateBadge("Data Changed — Regenerate", WARNING_BG, WARNING_FG);
+        else badge.updateBadge("Ready", ACCENT_BLUE_SOFT, ACCENT_BLUE);
+        baseline.setText("—");
         try {
-            showRules(service.loadSettings());
-        } catch (SQLException | IllegalArgumentException ex) {
-            message = "Settings: " + errorMessage(ex);
+            baseline.setText(display(service.currentGpa((GpaScope) scope.getSelectedItem())));
+        } catch (SQLException | IllegalStateException | IllegalArgumentException ex) {
+            message = errorMessage(ex);
         }
         try {
             reloadHistory();
-            if (message.isEmpty() && history.getRowCount() == 0) message = "No saved snapshots.";
         } catch (SQLException ex) {
-            message = (message + " History: " + errorMessage(ex)).trim();
+            message += " History: " + errorMessage(ex);
         }
         status.setText(message);
     }
@@ -127,11 +204,34 @@ public class RetakePlannerPanel extends JPanel implements AcademicDataListener {
             String courses = plan.getSelectedCourses().stream().map(AcademicRecord::getCourseCode)
                     .collect(Collectors.joining(", "));
             plans.addRow(new Object[]{courses.isEmpty() ? "(none)" : courses, display(plan.getBaselineGpa()),
-                    display(plan.getProjectedGpa()), display(plan.getImprovement())});
+                    display(plan.getProjectedGpa()), displaySigned(plan.getImprovement())});
         }
-        result.setText(recommendation.getStatus() + "     Scope: " + recommendation.getScope()
-                + "     Baseline GPA: " + display(latestBundle.baselineGpa()) + "     Target GPA: " + goal);
-        status.setText("Generated " + plans.getRowCount() + " plan(s).");
+        var outcome = recommendation.getStatus();
+        boolean reached = outcome != RecommendationStatus.NOT_REACHED_WITHIN_LIMIT;
+        badge.updateBadge(statusLabel(outcome), reached ? SUCCESS_BG : WARNING_BG, reached ? SUCCESS_FG : WARNING_FG);
+        baseline.setText(display(latestBundle.baselineGpa()));
+        goalValue.setText(display(goal));
+        best.setText(display(recommendation.getPlans().isEmpty() ? latestBundle.baselineGpa()
+                : recommendation.getPlans().get(0).getProjectedGpa()));
+        best.setForeground(reached ? SUCCESS_FG : WARNING_FG);
+        status.setText(outcome == RecommendationStatus.ALREADY_MET
+                ? "Target GPA is already met — no retakes required."
+                : "Generated " + plans.getRowCount() + " plan(s).");
+    }
+
+    private static String statusLabel(RecommendationStatus outcome) {
+        return switch (outcome) {
+            case ALREADY_MET -> "Target Already Met";
+            case TARGET_REACHED -> "Target Reached";
+            case NOT_REACHED_WITHIN_LIMIT -> "Not Reached Within Limit";
+        };
+    }
+
+    private static String statusLabel(String rawStatus) {
+        for (var outcome : RecommendationStatus.values()) {
+            if (outcome.name().equals(rawStatus)) return statusLabel(outcome);
+        }
+        return rawStatus;
     }
 
     private void requireBundle() {
@@ -150,15 +250,20 @@ public class RetakePlannerPanel extends JPanel implements AcademicDataListener {
         history.setRowCount(0);
         for (var entry : saved) {
             var snapshot = entry.snapshot();
-            history.addRow(new Object[]{entry.id(), entry.createdAt(), snapshot.scope(), snapshot.baselineGpa(),
-                    snapshot.targetGpa(), snapshot.projectedGpa(), snapshot.status(), snapshot.selectedCourses()});
+            history.addRow(new Object[]{entry.id(), HISTORY_TIME.format(entry.createdAt()), snapshot.scope(), display(snapshot.baselineGpa()),
+                    display(snapshot.targetGpa()), display(snapshot.projectedGpa()),
+                    statusLabel(snapshot.status()), snapshot.selectedCourses()});
         }
+        historyCount.setText(saved.size() + " snapshot(s)");
     }
 
     private void deleteSnapshot() throws SQLException {
         int selected = historyTable.getSelectedRow();
         if (selected < 0) throw new IllegalArgumentException("Select a snapshot in the history table first.");
         int id = (Integer) history.getValueAt(historyTable.convertRowIndexToModel(selected), 0);
+        if (!GraphicsEnvironment.isHeadless() && JOptionPane.showConfirmDialog(this,
+                "Delete saved snapshot #" + id + "?", "Confirm Delete", JOptionPane.YES_NO_OPTION)
+                != JOptionPane.YES_OPTION) return;
         boolean deleted = service.deleteSavedPlan(id);
         reloadHistory();
         status.setText(deleted ? "Deleted snapshot " + id + "." : "This snapshot was already deleted.");

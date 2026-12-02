@@ -1,6 +1,10 @@
 package edu.academic.analysis.ui;
 
+import edu.academic.analysis.GpaScope;
+import java.awt.Color;
 import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.LayoutManager;
 import java.awt.GraphicsEnvironment;
 import java.io.IOException;
 import java.sql.SQLException;
@@ -16,8 +20,7 @@ final class PanelControls {
         void run() throws SQLException, IOException;
     }
 
-    static JButton button(String title, JLabel status, Action action) {
-        JButton button = new JButton(title);
+    static JButton wireAction(JButton button, JLabel status, Action action) {
         button.addActionListener(event -> {
             try {
                 action.run();
@@ -25,7 +28,7 @@ final class PanelControls {
                 String message = errorMessage(ex);
                 status.setText(message);
                 if (!GraphicsEnvironment.isHeadless()) {
-                    JOptionPane.showMessageDialog(button, message, title, JOptionPane.ERROR_MESSAGE);
+                    JOptionPane.showMessageDialog(button, message, button.getText(), JOptionPane.ERROR_MESSAGE);
                 }
             }
         });
@@ -45,10 +48,39 @@ final class PanelControls {
     }
 
     static void field(JPanel panel, String label, Component input) {
-        JLabel caption = new JLabel(label);
+        JLabel caption = UiTheme.createFieldLabel(label);
         caption.setLabelFor(input);
         panel.add(caption);
         panel.add(input);
+    }
+
+    static JPanel transparent(LayoutManager layout) {
+        JPanel panel = new JPanel(layout);
+        panel.setOpaque(false);
+        return panel;
+    }
+
+    static JLabel caption(String text) {
+        JLabel label = new JLabel(text);
+        label.setFont(UiTheme.FONT_CAPTION);
+        label.setForeground(UiTheme.TEXT_SECONDARY);
+        return label;
+    }
+
+    static JComboBox<GpaScope> scopeBox() {
+        JComboBox<GpaScope> combo = new JComboBox<>(GpaScope.values());
+        combo.setFont(UiTheme.FONT_BODY);
+        combo.setForeground(UiTheme.TEXT_PRIMARY);
+        combo.setBackground(Color.WHITE);
+        combo.setPreferredSize(new Dimension(combo.getPreferredSize().width,
+                UiTheme.createTextField(1).getPreferredSize().height));
+        return combo;
+    }
+
+    static void widths(JTable table, int... widths) {
+        for (int i = 0; i < widths.length; i++) {
+            table.getColumnModel().getColumn(i).setPreferredWidth(widths[i]);
+        }
     }
 
     static double number(JTextField field, String name, double maximum) {
@@ -63,5 +95,16 @@ final class PanelControls {
 
     static String display(OptionalDouble value) {
         return value.isPresent() ? String.format(Locale.ROOT, "%.3f", value.getAsDouble()) : "—";
+    }
+
+    static String display(Double value) {
+        return value == null ? "—" : String.format(Locale.ROOT, "%.3f", value);
+    }
+
+    static String displaySigned(OptionalDouble value) {
+        if (value.isEmpty()) return "—";
+        double gain = value.getAsDouble();
+        if (gain == 0) return "0.000";
+        return gain > 0 ? "+" + display(value) : display(value);
     }
 }

@@ -19,6 +19,7 @@ import javax.swing.BoxLayout;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.SwingUtilities;
 import javax.swing.border.EmptyBorder;
 
 /**
@@ -134,6 +135,8 @@ public final class MainFrame extends JFrame {
         for (SidebarNavItem item : navItems) {
             item.setActive(item.cardKey.equals(cardKey));
         }
+        contentHost.revalidate();
+        contentHost.repaint();
     }
 
     /**
@@ -169,8 +172,10 @@ public final class MainFrame extends JFrame {
 
             addMouseListener(new MouseAdapter() {
                 @Override
-                public void mouseClicked(MouseEvent e) {
-                    onSelect.run();
+                public void mousePressed(MouseEvent e) {
+                    if (SwingUtilities.isLeftMouseButton(e)) {
+                        onSelect.run();
+                    }
                 }
 
                 @Override

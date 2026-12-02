@@ -6,64 +6,112 @@ import edu.academic.analysis.service.AcademicDataListener;
 import edu.academic.analysis.service.DiagnosisPlanService;
 import edu.academic.analysis.service.PlanningSettings;
 import java.awt.BorderLayout;
+import java.awt.FlowLayout;
+import java.awt.GridLayout;
+import java.awt.event.MouseEvent;
 import java.sql.SQLException;
-import java.util.*;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.stream.Collectors;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import static edu.academic.analysis.ui.PanelControls.*;
+import static edu.academic.analysis.ui.UiTheme.*;
 
 public class WhatIfPanel extends JPanel implements AcademicDataListener {
     private final DiagnosisPlanService service;
-    private final JComboBox<GpaScope> scope = new JComboBox<>(GpaScope.values());
-    private final JTextField grade = new JTextField(5);
-    private final JTextField codes = new JTextField(18);
-    private final JLabel summary = new JLabel();
-    private final JLabel status = new JLabel();
-    private final DefaultTableModel scenarios = table("Course Code", "Course Name", "Credits",
-            "Current Grade", "Expected Grade", "Baseline GPA", "Projected GPA", "Improvement");
+    private final JComboBox<GpaScope> scope = scopeBox();
+    private final JTextField grade = createTextField(6);
+    private final JLabel baseline = new JLabel("—");
+    private final JLabel projected = new JLabel("—");
+    private final JLabel gain = new JLabel("—");
+    private final JLabel status = caption("");
+    private final JLabel count = caption("0 course(s) selected");
+    private final List<AcademicRecord> displayedCourses = new ArrayList<>();
+    private final DefaultTableModel scenarios = new DefaultTableModel(new String[]{"Select", "Course Code",
+            "Course Name", "Credits", "Current Grade", "Expected Grade", "Single Projected", "Single Gain"}, 0) {
+        @Override public Class<?> getColumnClass(int col) { return col == 0 ? Boolean.class : Object.class; }
+        @Override public boolean isCellEditable(int row, int col) { return col == 0; }
+    };
+    private final JTable courses = new JTable(scenarios) {
+        @Override public String getToolTipText(MouseEvent event) {
+            int row = rowAtPoint(event.getPoint());
+            int col = columnAtPoint(event.getPoint());
+            return row < 0 || col < 0 ? null : Objects.toString(getValueAt(row, col), "");
+        }
+    };
+    private boolean refreshing;
+    private double passGrade;
 
     public WhatIfPanel() { this(new DiagnosisPlanService()); }
 
     public WhatIfPanel(DiagnosisPlanService service) {
-        super(new BorderLayout());
         this.service = Objects.requireNonNull(service);
-        JPanel controls = new JPanel();
-        controls.setLayout(new BoxLayout(controls, BoxLayout.Y_AXIS));
-        JPanel analysis = new JPanel();
-        field(analysis, "GPA Scope", scope);
-        field(analysis, "Expected Retake Grade", grade);
-        analysis.add(button("Refresh / Analyze Single-Course", status, this::analyze));
-        controls.add(analysis);
-        JPanel simulation = new JPanel();
-        field(simulation, "Course codes (e.g. CS101, MA101)", codes);
-        simulation.add(button("Simulate Selected Courses", status, this::simulate));
-        controls.add(simulation);
-        add(controls, BorderLayout.NORTH);
-        add(new JScrollPane(new JTable(scenarios)), BorderLayout.CENTER);
-        JPanel footer = new JPanel(new java.awt.GridLayout(2, 1));
-        footer.add(summary);
-        footer.add(status);
-        add(footer, BorderLayout.SOUTH);
-
+        setOpaque(false);
+        setLayout(new BorderLayout(0, 14));
+        JPanel top = transparent(new BorderLayout(0, 12));
+        JPanel actions = transparent(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        actions.add(wireAction(createSecondaryButton("Refresh"), status, this::analyze));
+        actions.add(wireAction(createSecondaryButton("Clear Selection"), status, () -> selectFailed(false)));
+        top.add(createPageHeader("What-If Diagnosis",
+                "Select courses in the table to simulate multi-course retakes and preview projected GPA", actions),
+                BorderLayout.NORTH);
+        JPanel kpis = transparent(new GridLayout(1, 3, 12, 0));
+        kpis.add(createKpiCard("Baseline GPA", baseline, "Current effective GPA"));
+        kpis.add(createKpiCard("Projected GPA", projected, "After selected retakes"));
+        kpis.add(createKpiCard("GPA Improvement", gain, "Simulated retake gain"));
+        baseline.setForeground(ACCENT_BLUE);
+        top.add(kpis);
+        add(top, BorderLayout.NORTH);
+        add(buildCard());
+        scenarios.addTableModelListener(event -> {
+            if (!refreshing) selectionChanged();
+        });
         grade.setText(Double.toString(PlanningSettings.DEFAULTS.expectedGrade()));
         try {
             var settings = service.loadSettings();
             scope.setSelectedItem(settings.scope());
             grade.setText(Double.toString(settings.expectedGrade()));
-            refreshData();
-        } catch (SQLException | IllegalArgumentException ex) {
+            analyze();
+        } catch (SQLException | IllegalArgumentException | IllegalStateException ex) {
             status.setText(errorMessage(ex));
         }
         scope.addActionListener(event -> refreshData());
     }
 
+    private JPanel buildCard() {
+        JPanel card = createContentCard(new BorderLayout(0, 10), 16);
+        JPanel tools = transparent(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        field(tools, "Scope", scope);
+        field(tools, "Expected Retake Grade", grade);
+        tools.add(wireAction(createSecondaryButton("Analyze Single-Course"), status, this::analyze));
+        tools.add(wireAction(createSecondaryButton("Select Failed"), status, () -> selectFailed(true)));
+        tools.add(wireAction(createPrimaryButton("Simulate Selected"), status, this::simulate));
+        card.add(tools, BorderLayout.NORTH);
+        styleTable(courses);
+        widths(courses, 64, 105, 240, 72, 105, 110, 118, 102);
+        var renderer = courses.getDefaultRenderer(Object.class);
+        courses.getColumnModel().getColumn(4).setCellRenderer((table, value, selected, focus, row, col) -> {
+            var cell = renderer.getTableCellRendererComponent(table, value, selected, focus, row, col);
+            if (value instanceof Number num && num.doubleValue() < passGrade) {
+                cell.setForeground(DANGER_FG);
+                cell.setFont(FONT_BODY_BOLD);
+            }
+            return cell;
+        });
+        card.add(wrapTable(courses));
+        JPanel footer = transparent(new BorderLayout());
+        footer.add(status, BorderLayout.WEST);
+        footer.add(count, BorderLayout.EAST);
+        card.add(footer, BorderLayout.SOUTH);
+        return card;
+    }
+
     @Override
     public void onAcademicDataChanged() {
-        if (SwingUtilities.isEventDispatchThread()) {
-            refreshData();
-        } else {
-            SwingUtilities.invokeLater(this::refreshData);
-        }
+        if (SwingUtilities.isEventDispatchThread()) refreshData();
+        else SwingUtilities.invokeLater(this::refreshData);
     }
 
     public void refreshData() {
@@ -75,41 +123,72 @@ public class WhatIfPanel extends JPanel implements AcademicDataListener {
     }
 
     private void analyze() throws SQLException {
-        scenarios.setRowCount(0);
-        showSummary("—", "—", "—");
-        GpaScope selected = (GpaScope) scope.getSelectedItem();
-        double expected = number(grade, "Expected retake grade", 100);
-        var courses = service.listEffectiveCourses(selected);
-        var baseline = service.currentGpa(selected);
-        for (var scenario : service.analyseEach(selected, expected)) {
-            var course = scenario.getSelectedCourses().get(0);
-            scenarios.addRow(new Object[]{course.getCourseCode(), course.getCourseName(), course.getCredits(),
-                    course.getGrade(), scenario.getExpectedGrade(), display(scenario.getBaselineGpa()),
-                    display(scenario.getProjectedGpa()), display(scenario.getImprovement())});
+        refreshing = true;
+        try {
+            if (courses.isEditing()) courses.getCellEditor().cancelCellEditing();
+            scenarios.setRowCount(0);
+            displayedCourses.clear();
+            baseline.setText("—");
+            var selected = (GpaScope) scope.getSelectedItem();
+            baseline.setText(display(service.currentGpa(selected)));
+            passGrade = service.loadSettings().passGrade();
+            double expected = number(grade, "Expected retake grade", 100);
+            for (var scenario : service.analyseEach(selected, expected)) {
+                var course = scenario.getSelectedCourses().get(0);
+                displayedCourses.add(course);
+                scenarios.addRow(new Object[]{false, course.getCourseCode(), course.getCourseName(),
+                        course.getCredits(), course.getGrade(), expected, display(scenario.getProjectedGpa()),
+                        displaySigned(scenario.getImprovement())});
+            }
+            status.setText(displayedCourses.isEmpty() ? "No effective courses in this scope."
+                    : displayedCourses.size() + " effective courses.");
+        } finally {
+            refreshing = false;
+            selectionChanged();
         }
-        showSummary(display(baseline), "—", "—");
-        status.setText(courses.isEmpty() ? "No effective courses in this scope." : courses.size() + " effective courses.");
+    }
+
+    private List<AcademicRecord> chosenCourses() {
+        List<AcademicRecord> chosen = new ArrayList<>();
+        for (int row = 0; row < displayedCourses.size(); row++) {
+            if (Boolean.TRUE.equals(scenarios.getValueAt(row, 0))) chosen.add(displayedCourses.get(row));
+        }
+        return chosen;
+    }
+
+    private void selectionChanged() {
+        count.setText(chosenCourses().size() + " course(s) selected");
+        projected.setText("—");
+        gain.setText("—");
+        gain.setForeground(TEXT_PRIMARY);
+    }
+
+    private void selectFailed(boolean failedOnly) {
+        refreshing = true;
+        int failures = 0;
+        try {
+            for (int row = 0; row < displayedCourses.size(); row++) {
+                boolean checked = failedOnly && displayedCourses.get(row).getGrade() < passGrade;
+                if (checked) failures++;
+                scenarios.setValueAt(checked, row, 0);
+            }
+        } finally {
+            refreshing = false;
+            selectionChanged();
+        }
+        status.setText(!failedOnly ? "Selection cleared." : failures == 0
+                ? "No courses below the pass grade." : "Selected " + failures + " failed course(s).");
     }
 
     private void simulate() throws SQLException {
-        GpaScope selected = (GpaScope) scope.getSelectedItem();
+        var chosen = chosenCourses();
+        if (chosen.isEmpty()) throw new IllegalArgumentException("Select at least one course in the table to simulate.");
         double expected = number(grade, "Expected retake grade", 100);
-        Map<String, AcademicRecord> available = new HashMap<>();
-        for (var course : service.listEffectiveCourses(selected)) available.put(course.getCourseCode(), course);
-        var choices = new LinkedHashSet<AcademicRecord>();
-        for (String token : codes.getText().split(",", -1)) {
-            String code = token.trim();
-            if (code.isEmpty()) throw new IllegalArgumentException("Enter a course code between each comma.");
-            var course = available.get(code);
-            if (course == null) throw new IllegalArgumentException("Unknown course in this scope: " + code);
-            if (!choices.add(course)) throw new IllegalArgumentException("Course entered twice: " + code);
-        }
-        var result = service.simulate(selected, choices, expected);
-        showSummary(display(result.getBaselineGpa()), display(result.getProjectedGpa()), display(result.getImprovement()));
-        status.setText("Simulated " + codes.getText().trim() + " at grade " + expected + ".");
-    }
-
-    private void showSummary(String baseline, String projected, String improvement) {
-        summary.setText("Baseline GPA: " + baseline + "     Projected GPA: " + projected + "     Improvement: " + improvement);
+        var result = service.simulate((GpaScope) scope.getSelectedItem(), chosen, expected);
+        projected.setText(display(result.getProjectedGpa()));
+        gain.setText(displaySigned(result.getImprovement()));
+        gain.setForeground(result.getImprovement().orElse(0) > 0 ? SUCCESS_FG : TEXT_PRIMARY);
+        String codes = chosen.stream().map(AcademicRecord::getCourseCode).collect(Collectors.joining(", "));
+        status.setText("Simulated " + codes + " at grade " + expected + ".");
     }
 }
