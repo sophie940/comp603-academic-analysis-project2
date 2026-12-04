@@ -28,7 +28,7 @@ final class PanelControls {
                 String message = errorMessage(ex);
                 status.setText(message);
                 if (!GraphicsEnvironment.isHeadless()) {
-                    JOptionPane.showMessageDialog(button, message, button.getText(), JOptionPane.ERROR_MESSAGE);
+                    UiTheme.showErrorDialog(button, button.getText(), message);
                 }
             }
         });

@@ -261,9 +261,8 @@ public class RetakePlannerPanel extends JPanel implements AcademicDataListener {
         int selected = historyTable.getSelectedRow();
         if (selected < 0) throw new IllegalArgumentException("Select a snapshot in the history table first.");
         int id = (Integer) history.getValueAt(historyTable.convertRowIndexToModel(selected), 0);
-        if (!GraphicsEnvironment.isHeadless() && JOptionPane.showConfirmDialog(this,
-                "Delete saved snapshot #" + id + "?", "Confirm Delete", JOptionPane.YES_NO_OPTION)
-                != JOptionPane.YES_OPTION) return;
+        if (!GraphicsEnvironment.isHeadless() && !showConfirmDialog(
+                this, "Confirm Delete", "Delete saved snapshot #" + id + "?", "Delete Snapshot")) return;
         boolean deleted = service.deleteSavedPlan(id);
         reloadHistory();
         status.setText(deleted ? "Deleted snapshot " + id + "." : "This snapshot was already deleted.");
@@ -275,9 +274,8 @@ public class RetakePlannerPanel extends JPanel implements AcademicDataListener {
         picker.setSelectedFile(new java.io.File("analysis-report.txt"));
         if (picker.showSaveDialog(this) == JFileChooser.APPROVE_OPTION) {
             var path = picker.getSelectedFile().toPath();
-            if (java.nio.file.Files.exists(path) && JOptionPane.showConfirmDialog(this,
-                    "Replace the existing file?", "Export TXT Report", JOptionPane.YES_NO_OPTION)
-                    != JOptionPane.YES_OPTION) return;
+            if (java.nio.file.Files.exists(path) && !showConfirmDialog(
+                    this, "Export TXT Report", "Replace the existing file?", "Replace File")) return;
             service.exportAnalysisReport(path, latestBundle);
             status.setText("Exported report to " + path);
         }
