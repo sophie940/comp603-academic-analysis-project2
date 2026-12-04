@@ -1,151 +1,115 @@
-# 智能学业成绩分析与重修规划系统
+# Intelligent Academic Performance Analysis and Retake Planning System (Project 2)
 
-这是一个基于 Java 17 和 Maven 的命令行应用，用于计算 Overall GPA、计算
-Major/Relevant GPA、进行 What-if 重修分析并生成重修计划。
+A desktop Java Swing application backed by an embedded Apache Derby database, extending our Project 1 CLI system with a graphical user interface, persistent storage, layered architecture, design patterns, and a JUnit 4 automated test suite.
 
-## 环境要求
+- **Course:** COMP603 / ENSE600 (2026 CJLU) — Assignment 2 (Project 2)
+- **Group:** P03 — Qihe Feng (`26365873`) & Xinyan Zhao (`26365782`)
+- **Repository:** `https://github.com/sophie940/comp603-academic-analysis-project2`
 
-- JDK 17
-- Maven 3.9 或更高版本
+---
 
-检查环境：
+## Requirements
+
+- **JDK 17+** (tested on JDK 17 / JDK 21)
+- **Maven 3.9+**
+- **Zero manual configuration:** Apache Derby runs in **Embedded mode** (`org.apache.derby:derby:10.14.2.0`), so no external database server or manual JAR setup is required.
+
+Verify your environment:
 
 ```bash
 java -version
 mvn -version
 ```
 
-两个命令都应显示 Java 17。如果 Maven 使用了其他 JDK，请先正确设置
-`JAVA_HOME`。
+---
 
-## 构建、测试和运行
+## Build, Test, and Run
+
+Run all commands from the project root directory (where `pom.xml` is located):
 
 ```bash
+# Compile and run all 57 JUnit 4 tests (isolated test DBs under target/)
 mvn clean test
+
+# Launch the Swing GUI application (default)
 mvn exec:java
+
+# Optional: Launch the legacy Project 1 console interface (CUI)
+mvn exec:java -Dexec.args="--cui"
 ```
 
-入口类为 `edu.academic.analysis.Main`。
+Entry point: `edu.academic.analysis.Main`.
 
-## 启动输入流程
+---
 
-程序启动后先要求准备当前会话的数据。
+## Key Features (4-Tab Swing GUI)
 
-### 第一步：Academic Records（必需）
+1. **Academic Records & GPA (`RecordsPanel`)**
+   - Live top KPI cards for **Overall GPA** (effective best attempt per course), **Major GPA**, **Recorded Attempts**, and **Failed Attempts**.
+   - Real-time keyword search and failed-only filter.
+   - Master-Detail workflow: click any table row to auto-fill the right-hand **Record Inspector** for editing, or add new course/retake attempts.
+   - One-click **Load Sample Data**, **Import CSV**, and **Export CSV**.
+2. **Study Programme (`ProgrammePanel`)**
+   - Import `.xlsx` study programmes via `FileImporterFactory` (`ProgrammeXlsxImporter`).
+   - Inline clickable checkboxes in the **Major / Relevant** column immediately persist to Derby and trigger live Major GPA updates across all tabs.
+3. **What-If Diagnosis (`WhatIfPanel`)**
+   - Switch between `OVERALL` and `MAJOR` GPA scopes, inspect per-course retake gains, one-click **Select Failed**, and simulate multi-course retake combinations.
+4. **Retake Planner & History (`RetakePlannerPanel`)**
+   - Configure and persist planning rules (`Scope`, `Max Courses`, `Pass Grade`, `Expected Grade`) in Derby (`SYSTEM_SETTINGS`).
+   - Generate optimal retake recommendations to reach a target GPA, save/inspect/delete plan snapshots in `SAVED_PLANS`, and export clean `.txt` reports.
+5. **In-App Quick Guide (`?`)**
+   - Click the circular `?` button next to **Academic Studio** in the left sidebar for a quick usage overview.
 
-用户可以手动输入成绩，或从 UTF-8 CSV 导入。CSV 提示为：
+---
 
-```text
-CSV 路径 [默认：samples/academic-records.csv]：
-```
+## Embedded Apache Derby Database
 
-直接按回车会使用 `samples/academic-records.csv`。如果输入了非空路径，程序只会
-尝试该路径；路径无效时会显示错误并允许重新输入，不会自动改用 sample。
+`DBManager` automatically creates the local embedded database (`jdbc:derby:AcademicDB;create=true`) and initializes four tables on startup:
 
-成绩记录是所有 GPA、What-if 和 Retake Planning 功能的必需数据。主菜单中再次
-导入 CSV 会替换当前成绩记录。
+- `ACADEMIC_RECORDS` — stores all course attempts with an auto-generated identity primary key (`RECORD_ID`) so multiple retake attempts for the same course are preserved.
+- `PROGRAMME_COURSES` — stores curriculum courses and `IS_RELEVANT` flags for Major GPA calculation.
+- `SYSTEM_SETTINGS` — persists planning rules (`pass_grade`, `expected_retake_grade`, `max_retake_courses`, `gpa_scope`, and first-run `sample_seeded` marker).
+- `SAVED_PLANS` — persists generated retake plan snapshots for historical review and deletion.
 
-CSV 表头：
+---
 
-```text
-courseCode,courseName,credits,grade
-```
+## Layered Architecture & Design Patterns
 
-### 第二步：Study Programme（可选）
+- **Layered separation:** `ui` (Swing views & shared `UiTheme`) → `service` (application workflows) → `dao` (Derby JDBC & transactions) → core Project 1 domain/calculation classes. GUI and service layers contain zero SQL.
+- **DAO:** `AcademicRecordDao`, `ProgrammeDao`, `SettingsDao`, `PlanHistoryDao`, `ConnectionProvider` (every DAO method closes its acquired JDBC connection via `try-with-resources`).
+- **Singleton:** `DBManager` centralizes the embedded Derby URL configuration and synchronized startup schema initialization.
+- **Factory:** `FileImporterFactory` selects `AcademicRecordCsvImporter` (`.csv`), `ProgrammeXlsxImporter` (`.xlsx`), or graceful unsupported-format handling via `ProgrammePdfImporter` (`.pdf`).
+- **Observer:** `AcademicDataListener` and `RecordProgrammeService` broadcast data mutations so all four Swing panels refresh automatically on the Swing EDT without direct panel-to-panel coupling.
 
-成绩准备完成后，可以导入培养方案，也可以跳过并继续使用 Overall 功能。XLSX
-提示为：
+---
 
-```text
-XLSX 路径 [默认：samples/study-programme.xlsx]：
-```
+## Sample Data & GPA Rules
 
-直接按回车会使用 `samples/study-programme.xlsx`。主菜单中再次导入 XLSX 会替换
-当前培养方案。
+Bundled sample files under `samples/`:
 
-当前版本只支持规定格式的 XLSX。第一张工作表的表头为：
+- `samples/academic-records.csv` (`courseCode,courseName,credits,grade`)
+- `samples/study-programme.xlsx` (`courseCode | courseName | credits | category | relevant`)
 
-```text
-courseCode | courseName | credits | category | relevant
-```
+GPA formula (5.0 scale):
 
-`relevant` 支持 `true/false`、`yes/no` 或 `1/0`，并且每一行独立决定该课程是否
-计入 Major/Relevant GPA。
+- `grade < 60` → `0.0`
+- `grade >= 60` → `grade * 0.1 - 5.0`
 
-Study Programme 对 Overall GPA、Overall What-if Analysis 和 Overall Retake
-Planning 是可选的。Major/Relevant 功能必须先导入培养方案，否则程序会显示明确
-提示。
+PDF/OCR parsing is intentionally out of scope (`ProgrammePdfImporter` is retained as a graceful unsupported-format handler guiding users to `.xlsx`).
 
-PDF/OCR 当前没有实现。`ProgrammePdfImporter` 只作为未来扩展点保留；系统不会
-声称可以解析任意 PDF 或扫描型中文 PDF。
+---
 
-## 当前会话
-
-每个功能执行完成后都会返回主菜单。返回主菜单不会清除已经导入的成绩、培养方案
-或配置。退出程序并重新启动后，内存中的会话数据会自然清空。
-
-## GPA 和重修配置
-
-系统使用百分制 5.0 GPA 规则：
-
-```text
-grade < 60  -> grade point 0.0
-grade >= 60 -> grade point = grade * 0.1 - 5.0
-```
-
-默认配置：
-
-- Pass grade：`60`
-- Expected retake grade：`85`
-- Maximum retake courses：`3`
-
-Expected retake grade 是假设重修后取得的课程成绩，不是 Target GPA。配置可以通过
-主菜单第 13 项修改。
-
-重修方案继续遵守以下规则：不及格课程必须包含在方案中；课程数量不能超过限制；
-原成绩不低于预期重修成绩的课程不能作为可选课程；达标方案按照课程数、Projected
-GPA 和课程代码排序；无法达标时显示最接近的有效方案。
-
-## Sample 文件
-
-```text
-samples/academic-records.csv
-samples/study-programme.xlsx
-```
-
-默认路径按项目根目录解析，因此应在包含 `pom.xml` 的项目目录运行 Maven 命令。
-
-## 保存和导出
-
-主菜单第 11 项保存所有原始成绩尝试。What-if 模拟不会覆盖原始成绩。
-
-保存成绩必须输入包含文件名和 `.csv` 扩展名的完整绝对路径，例如：
-
-```text
-E:\Downloads\saved-records.csv
-```
-
-主菜单第 12 项导出最近一次分析报告。导出时必须输入包含文件名和 `.txt` 扩展名的
-完整绝对路径，例如：
-
-```text
-E:\Downloads\analysis-report.txt
-```
-
-只输入文件夹会被拒绝。在 macOS 或 Linux 上应使用对应的绝对路径，例如：
-
-```text
-/Users/student/Downloads/saved-records.csv
-/Users/student/Downloads/analysis-report.txt
-```
-
-## 项目结构
+## Project Structure
 
 ```text
 pom.xml
+README.md
+docs/
 samples/
 src/main/java/edu/academic/analysis/
-src/main/resources/
-src/test/java/edu/academic/analysis/
-src/test/resources/
+  ├── Main.java                       # Swing GUI / --cui entry point
+  ├── dao/                            # DBManager, ConnectionProvider, 4 DAOs
+  ├── service/                        # RecordProgrammeService, DiagnosisPlanService, Factory, Observer
+  └── ui/                             # MainFrame, UiTheme, 4 Swing panels, PanelControls
+src/test/java/edu/academic/analysis/  # 57 JUnit 4 tests across 9 test classes
 ```
