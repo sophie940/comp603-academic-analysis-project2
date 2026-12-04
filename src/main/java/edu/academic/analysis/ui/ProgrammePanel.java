@@ -16,7 +16,6 @@ import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JFileChooser;
 import javax.swing.JLabel;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JTable;
 import javax.swing.JTextField;
@@ -255,8 +254,10 @@ public final class ProgrammePanel extends JPanel implements AcademicDataListener
             Path path = chooser.getSelectedFile().toPath();
             try {
                 StudyProgramme programme = service.importProgramme(path);
-                JOptionPane.showMessageDialog(
-                        this, "Imported " + programme.getCourses().size() + " programme course(s).");
+                UiTheme.showInfoDialog(
+                        this,
+                        "Import Complete",
+                        "Imported " + programme.getCourses().size() + " programme course(s).");
             } catch (IOException | IllegalArgumentException | SQLException ex) {
                 showError("Programme import failed: " + ex.getMessage());
             }
@@ -264,9 +265,8 @@ public final class ProgrammePanel extends JPanel implements AcademicDataListener
     }
 
     private void handleClear() {
-        int choice = JOptionPane.showConfirmDialog(
-                this, "Clear the stored study programme?", "Confirm Clear", JOptionPane.YES_NO_OPTION);
-        if (choice == JOptionPane.YES_OPTION) {
+        if (UiTheme.showConfirmDialog(
+                this, "Confirm Clear", "Clear the stored study programme?", "Clear Programme")) {
             try {
                 service.clearProgramme();
             } catch (SQLException ex) {
@@ -276,6 +276,6 @@ public final class ProgrammePanel extends JPanel implements AcademicDataListener
     }
 
     private void showError(String message) {
-        JOptionPane.showMessageDialog(this, message, "Programme Error", JOptionPane.ERROR_MESSAGE);
+        UiTheme.showErrorDialog(this, "Programme Error", message);
     }
 }

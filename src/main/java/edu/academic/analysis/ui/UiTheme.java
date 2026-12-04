@@ -6,7 +6,9 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Cursor;
+import java.awt.Dialog;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
@@ -17,8 +19,10 @@ import java.awt.LayoutManager;
 import java.awt.MultipleGradientPaint;
 import java.awt.RadialGradientPaint;
 import java.awt.RenderingHints;
+import java.awt.Window;
 import java.awt.event.FocusAdapter;
 import java.awt.event.FocusEvent;
+import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Point2D;
@@ -32,12 +36,15 @@ import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComponent;
+import javax.swing.JDialog;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.JTextField;
+import javax.swing.KeyStroke;
 import javax.swing.SwingConstants;
+import javax.swing.SwingUtilities;
 import javax.swing.border.AbstractBorder;
 import javax.swing.border.EmptyBorder;
 import javax.swing.table.DefaultTableCellRenderer;
@@ -142,24 +149,11 @@ public final class UiTheme {
         header.setOpaque(false);
         header.setBorder(new EmptyBorder(4, 4, 8, 4));
 
-        JPanel titleStack = new JPanel();
-        titleStack.setOpaque(false);
-        titleStack.setLayout(new BoxLayout(titleStack, BoxLayout.Y_AXIS));
-
         JLabel titleLabel = new JLabel(title);
         titleLabel.setFont(FONT_PAGE_TITLE);
         titleLabel.setForeground(TEXT_PRIMARY);
-        titleStack.add(titleLabel);
 
-        if (subtitle != null && !subtitle.isEmpty()) {
-            titleStack.add(Box.createVerticalStrut(3));
-            JLabel subLabel = new JLabel(subtitle);
-            subLabel.setFont(FONT_CAPTION);
-            subLabel.setForeground(TEXT_SECONDARY);
-            titleStack.add(subLabel);
-        }
-
-        header.add(titleStack, BorderLayout.WEST);
+        header.add(titleLabel, BorderLayout.WEST);
         if (trailingActions != null) {
             trailingActions.setOpaque(false);
             header.add(trailingActions, BorderLayout.EAST);
@@ -171,7 +165,7 @@ public final class UiTheme {
      * Creates a frosted-glass KPI metric card with a large numeric readout.
      */
     public static JPanel createKpiCard(String title, JLabel valueLabel, String caption) {
-        JPanel card = createGlassCard(new BorderLayout(0, 6), 16);
+        JPanel card = createGlassCard(new BorderLayout(0, 8), 16);
 
         JLabel titleLbl = new JLabel(title.toUpperCase());
         titleLbl.setFont(FONT_KPI_LABEL);
@@ -182,13 +176,6 @@ public final class UiTheme {
 
         card.add(titleLbl, BorderLayout.NORTH);
         card.add(valueLabel, BorderLayout.CENTER);
-
-        if (caption != null && !caption.isEmpty()) {
-            JLabel capLbl = new JLabel(caption);
-            capLbl.setFont(FONT_CAPTION);
-            capLbl.setForeground(TEXT_MUTED);
-            card.add(capLbl, BorderLayout.SOUTH);
-        }
         return card;
     }
 
@@ -223,6 +210,27 @@ public final class UiTheme {
                 DANGER_FG,
                 new Color(215, 0, 21, 35),
                 FONT_BODY_BOLD);
+    }
+
+    /**
+     * Creates a compact circular '?' help button for opening a Quick Guide dialog.
+     */
+    public static JButton createHelpButton() {
+        JButton btn = new RoundedButton(
+                "?",
+                new Color(0, 113, 227, 22),
+                new Color(0, 113, 227, 44),
+                new Color(0, 113, 227, 68),
+                ACCENT_BLUE,
+                new Color(0, 113, 227, 50),
+                FONT_BODY_BOLD);
+        Dimension size = new Dimension(28, 28);
+        btn.setPreferredSize(size);
+        btn.setMinimumSize(size);
+        btn.setMaximumSize(size);
+        btn.setBorder(new EmptyBorder(0, 0, 0, 0));
+        btn.setToolTipText("Quick Guide");
+        return btn;
     }
 
     public static JTextField createTextField(int columns) {
@@ -349,6 +357,102 @@ public final class UiTheme {
         scroll.getViewport().setBackground(Color.WHITE);
         scroll.setOpaque(false);
         return scroll;
+    }
+
+    public static void showInfoDialog(Component parent, String title, String message) {
+        showModalDialog(parent, title, message, false, false);
+    }
+
+    public static void showErrorDialog(Component parent, String title, String message) {
+        showModalDialog(parent, title, message, true, false);
+    }
+
+    public static boolean showConfirmDialog(
+            Component parent, String title, String message, String confirmText) {
+        return showModalDialog(parent, title, message, false, true, confirmText);
+    }
+
+    private static boolean showModalDialog(
+            Component parent, String title, String message, boolean isError, boolean isConfirm) {
+        return showModalDialog(parent, title, message, isError, isConfirm, "Confirm");
+    }
+
+    private static boolean showModalDialog(
+            Component parent,
+            String title,
+            String message,
+            boolean isError,
+            boolean isConfirm,
+            String confirmText) {
+        Window owner = parent == null ? null : SwingUtilities.getWindowAncestor(parent);
+        JDialog dialog = new JDialog(owner, title, Dialog.ModalityType.APPLICATION_MODAL);
+        dialog.setUndecorated(true);
+        try {
+            dialog.setBackground(new Color(0, 0, 0, 0));
+        } catch (UnsupportedOperationException ignored) {
+            // Fall back to opaque window on platforms without per-pixel translucency.
+        }
+
+        final boolean[] confirmed = {false};
+        JPanel card = new GlassCardPanel(new BorderLayout(0, 14), Color.WHITE, CARD_RADIUS, 20);
+
+        JPanel header = new JPanel(new BorderLayout(10, 0));
+        header.setOpaque(false);
+        JLabel titleLbl = new JLabel(title);
+        titleLbl.setFont(FONT_SECTION_TITLE);
+        titleLbl.setForeground(isError ? DANGER_FG : TEXT_PRIMARY);
+        header.add(titleLbl, BorderLayout.WEST);
+
+        String bodyText = message != null && message.trim().startsWith("<html")
+                ? message
+                : "<html><body style='width:340px;'>"
+                        + escapeHtml(message == null ? "" : message)
+                        + "</body></html>";
+        JLabel bodyLbl = new JLabel(bodyText);
+        bodyLbl.setFont(FONT_BODY);
+        bodyLbl.setForeground(TEXT_SECONDARY);
+
+        JPanel footer = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        footer.setOpaque(false);
+        if (isConfirm) {
+            JButton cancelBtn = createSecondaryButton("Cancel");
+            JButton okBtn = createDangerButton(confirmText);
+            cancelBtn.addActionListener(e -> {
+                confirmed[0] = false;
+                dialog.dispose();
+            });
+            okBtn.addActionListener(e -> {
+                confirmed[0] = true;
+                dialog.dispose();
+            });
+            footer.add(cancelBtn);
+            footer.add(okBtn);
+        } else {
+            JButton okBtn = createPrimaryButton("OK");
+            okBtn.addActionListener(e -> dialog.dispose());
+            footer.add(okBtn);
+        }
+
+        card.add(header, BorderLayout.NORTH);
+        card.add(bodyLbl, BorderLayout.CENTER);
+        card.add(footer, BorderLayout.SOUTH);
+
+        dialog.getRootPane().registerKeyboardAction(
+                e -> dialog.dispose(),
+                KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0),
+                JComponent.WHEN_IN_FOCUSED_WINDOW);
+        dialog.setContentPane(card);
+        dialog.pack();
+        dialog.setLocationRelativeTo(owner != null ? owner : parent);
+        dialog.setVisible(true);
+        return confirmed[0];
+    }
+
+    private static String escapeHtml(String text) {
+        return text.replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\n", "<br>");
     }
 
     /**
@@ -541,8 +645,9 @@ public final class UiTheme {
             if (!isEnabled()) {
                 g2.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.5f));
             }
+            double arc = getWidth() == getHeight() ? getWidth() - 1 : CONTROL_RADIUS;
             RoundRectangle2D shape = new RoundRectangle2D.Double(
-                    0.5, 0.5, getWidth() - 1, getHeight() - 1, CONTROL_RADIUS, CONTROL_RADIUS);
+                    0.5, 0.5, getWidth() - 1, getHeight() - 1, arc, arc);
             g2.setColor(fill);
             g2.fill(shape);
 

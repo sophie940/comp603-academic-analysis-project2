@@ -21,14 +21,12 @@ import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JFileChooser;
 import javax.swing.JLabel;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JSeparator;
 import javax.swing.JTable;
 import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import javax.swing.SwingUtilities;
-import javax.swing.border.EmptyBorder;
 import javax.swing.event.DocumentEvent;
 import javax.swing.event.DocumentListener;
 import javax.swing.filechooser.FileNameExtensionFilter;
@@ -53,8 +51,6 @@ public final class RecordsPanel extends JPanel implements AcademicDataListener {
     private final JTextField filterField = UiTheme.createTextField(14);
     private final JCheckBox failedOnlyCheck = UiTheme.createCheckBox("Failed only");
 
-    private final UiTheme.PillBadge modeBadge = UiTheme.createPillBadge(
-            "Add New", UiTheme.ACCENT_BLUE_SOFT, UiTheme.ACCENT_BLUE);
     private final JTextField codeField = UiTheme.createTextField(16);
     private final JTextField nameField = UiTheme.createTextField(16);
     private final JTextField creditsField = UiTheme.createTextField(8);
@@ -174,14 +170,13 @@ public final class RecordsPanel extends JPanel implements AcademicDataListener {
         JPanel card = UiTheme.createContentCard(new BorderLayout(0, 14), 18);
         card.setPreferredSize(new Dimension(326, 0));
 
-        // Inspector title + mode badge
+        // Inspector title
         JPanel titleRow = new JPanel(new BorderLayout(8, 0));
         titleRow.setOpaque(false);
         JLabel heading = new JLabel("Record Inspector");
         heading.setFont(UiTheme.FONT_SECTION_TITLE);
         heading.setForeground(UiTheme.TEXT_PRIMARY);
         titleRow.add(heading, BorderLayout.WEST);
-        titleRow.add(modeBadge, BorderLayout.EAST);
 
         // Form fields
         JPanel form = new JPanel();
@@ -348,11 +343,6 @@ public final class RecordsPanel extends JPanel implements AcademicDataListener {
         boolean editing = recordId != null;
         updateBtn.setEnabled(editing);
         deleteBtn.setEnabled(editing);
-        if (editing) {
-            modeBadge.updateBadge("Editing #" + recordId, UiTheme.WARNING_BG, UiTheme.WARNING_FG);
-        } else {
-            modeBadge.updateBadge("Add New", UiTheme.ACCENT_BLUE_SOFT, UiTheme.ACCENT_BLUE);
-        }
     }
 
     @Override
@@ -449,9 +439,8 @@ public final class RecordsPanel extends JPanel implements AcademicDataListener {
     }
 
     private void handleClear() {
-        int choice = JOptionPane.showConfirmDialog(
-                this, "Clear all academic records?", "Confirm Clear", JOptionPane.YES_NO_OPTION);
-        if (choice == JOptionPane.YES_OPTION) {
+        if (UiTheme.showConfirmDialog(
+                this, "Confirm Clear", "Clear all academic records?", "Clear All")) {
             try {
                 service.clearRecords();
                 clearSelectionAndInputs();
@@ -468,8 +457,8 @@ public final class RecordsPanel extends JPanel implements AcademicDataListener {
             Path path = chooser.getSelectedFile().toPath();
             try {
                 int count = service.importRecords(path);
-                JOptionPane.showMessageDialog(
-                        this, "Imported " + count + " record(s) into Derby database.");
+                UiTheme.showInfoDialog(
+                        this, "Import Complete", "Imported " + count + " record(s) into Derby database.");
             } catch (IOException | IllegalArgumentException | SQLException ex) {
                 showError("CSV import failed: " + ex.getMessage());
             }
@@ -483,7 +472,7 @@ public final class RecordsPanel extends JPanel implements AcademicDataListener {
             Path path = chooser.getSelectedFile().toPath();
             try {
                 service.exportRecords(path);
-                JOptionPane.showMessageDialog(this, "Exported records to " + path);
+                UiTheme.showInfoDialog(this, "Export Complete", "Exported records to " + path);
             } catch (IOException | SQLException ex) {
                 showError("CSV export failed: " + ex.getMessage());
             }
@@ -494,7 +483,8 @@ public final class RecordsPanel extends JPanel implements AcademicDataListener {
         try {
             service.loadSampleData();
             clearSelectionAndInputs();
-            JOptionPane.showMessageDialog(this, "Sample records and study programme loaded.");
+            UiTheme.showInfoDialog(
+                    this, "Sample Loaded", "Sample records and study programme loaded.");
         } catch (IOException | SQLException ex) {
             showError("Failed to load sample data: " + ex.getMessage());
         }
@@ -510,6 +500,6 @@ public final class RecordsPanel extends JPanel implements AcademicDataListener {
     }
 
     private void showError(String message) {
-        JOptionPane.showMessageDialog(this, message, "Input / System Error", JOptionPane.ERROR_MESSAGE);
+        UiTheme.showErrorDialog(this, "Input / System Error", message);
     }
 }

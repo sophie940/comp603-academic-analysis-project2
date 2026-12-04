@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.List;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.JButton;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -70,25 +71,20 @@ public final class MainFrame extends JFrame {
         JPanel sidebar = UiTheme.createGlassSidebar(new BorderLayout(0, 18), 16);
         sidebar.setPreferredSize(new Dimension(252, 0));
 
-        // Top brand header
-        JPanel brandBox = new JPanel();
+        // Top brand header with circular Quick Guide button
+        JPanel brandBox = new JPanel(new BorderLayout(8, 0));
         brandBox.setOpaque(false);
-        brandBox.setLayout(new BoxLayout(brandBox, BoxLayout.Y_AXIS));
-        brandBox.setBorder(new EmptyBorder(6, 8, 8, 8));
+        brandBox.setBorder(new EmptyBorder(6, 8, 8, 6));
 
         JLabel appTitle = new JLabel("Academic Studio");
         appTitle.setFont(UiTheme.FONT_APP_TITLE);
         appTitle.setForeground(UiTheme.TEXT_PRIMARY);
-        appTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
 
-        JLabel appSub = new JLabel("GPA & Retake Planner");
-        appSub.setFont(UiTheme.FONT_CAPTION);
-        appSub.setForeground(UiTheme.TEXT_SECONDARY);
-        appSub.setAlignmentX(Component.LEFT_ALIGNMENT);
+        JButton helpBtn = UiTheme.createHelpButton();
+        helpBtn.addActionListener(e -> showQuickGuide());
 
-        brandBox.add(appTitle);
-        brandBox.add(Box.createVerticalStrut(3));
-        brandBox.add(appSub);
+        brandBox.add(appTitle, BorderLayout.WEST);
+        brandBox.add(helpBtn, BorderLayout.EAST);
 
         // Center navigation list
         JPanel navList = new JPanel();
@@ -137,6 +133,26 @@ public final class MainFrame extends JFrame {
         }
         contentHost.revalidate();
         contentHost.repaint();
+    }
+
+    private void showQuickGuide() {
+        String guide = """
+                <html><body style='width:390px; font-family:Segoe UI, sans-serif;'>
+                <ul style='margin-left:14px;'>
+                  <li><b>1. Academic Records:</b> Click <i>Load Sample Data</i> or <i>Import CSV</i> to load grades.
+                      Click any table row to auto-fill and edit it in the right-hand inspector, or click
+                      <i>New / Clear</i> to add a new course attempt. Overall GPA uses the highest attempt per course.</li>
+                  <li><b>2. Study Programme:</b> Import a <code>.xlsx</code> curriculum plan and click checkboxes directly
+                      in the <i>Major / Relevant</i> column to update Major GPA live.</li>
+                  <li><b>3. What-If Diagnosis:</b> Switch between <i>OVERALL</i> and <i>MAJOR</i> scope, tick target
+                      courses, and simulate projected GPA gains.</li>
+                  <li><b>4. Retake Planner:</b> Configure target GPA &amp; rules, click <i>Save Rules</i> to persist
+                      settings, generate retake recommendations, and save/export plan snapshots.</li>
+                </ul>
+                <p>All changes are automatically saved to the embedded Apache Derby database.</p>
+                </body></html>
+                """;
+        UiTheme.showInfoDialog(this, "Quick Guide — Academic Studio", guide);
     }
 
     /**

@@ -13,8 +13,11 @@ import edu.academic.analysis.ui.RetakePlannerPanel;
 import edu.academic.analysis.ui.WhatIfPanel;
 import java.io.IOException;
 import java.sql.SQLException;
+import java.util.Locale;
+import javax.swing.JComponent;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
 
 /**
  * Application entry point. Launches the Swing GUI by default, or the legacy CUI
@@ -44,6 +47,13 @@ public final class Main {
         }
 
         DiagnosisPlanService diagnosisPlanService = new DiagnosisPlanService(dbManager);
+        Locale.setDefault(Locale.ENGLISH);
+        JComponent.setDefaultLocale(Locale.ENGLISH);
+        UIManager.put("OptionPane.yesButtonText", "Yes");
+        UIManager.put("OptionPane.noButtonText", "No");
+        UIManager.put("OptionPane.okButtonText", "OK");
+        UIManager.put("OptionPane.cancelButtonText", "Cancel");
+
         SwingUtilities.invokeLater(() -> {
             try {
                 RecordsPanel recordsPanel = new RecordsPanel(recordProgrammeService);
