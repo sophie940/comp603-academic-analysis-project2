@@ -52,7 +52,6 @@ public class WhatIfPanel extends JPanel implements AcademicDataListener {
         setLayout(new BorderLayout(0, 14));
         JPanel top = transparent(new BorderLayout(0, 12));
         JPanel actions = transparent(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        actions.add(wireAction(createSecondaryButton("Refresh"), status, this::analyze));
         actions.add(wireAction(createSecondaryButton("Clear Selection"), status, () -> selectFailed(false)));
         top.add(createPageHeader("What-If Diagnosis",
                 "Select courses in the table to simulate multi-course retakes and preview projected GPA", actions),
